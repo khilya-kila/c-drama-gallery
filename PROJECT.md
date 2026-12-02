@@ -1,4 +1,3 @@
-
 # C-Drama Diary ♡
 
 ## 1. Project Overview
@@ -7,6 +6,7 @@ C-Drama Diary is a personal Chinese drama
 collection, tracker, and visual journal.
 
 The application allows users to:
+
 - Manage Chinese drama collections.
 - Track watching progress.
 - Save favorite actors and actresses.
@@ -31,16 +31,19 @@ The application allows users to:
 Inspired by Wattpad and editorial websites.
 
 ### Light Mode
+
 - Warm cream
 - Blush pink
 - Dusty rose
 
 ### Dark Mode
+
 - Deep plum
 - Muted rose
 - Warm ivory
 
 ### Layout
+
 - Left sidebar navigation
 - Top navigation
 - Cinematic hero banner
@@ -49,6 +52,7 @@ Inspired by Wattpad and editorial websites.
 - Responsive design
 
 ### Typography
+
 - Cormorant Garamond
 - DM Sans
 
@@ -61,6 +65,7 @@ Only three statuses are allowed:
 - plan_to_watch
 
 Do not add:
+
 - Dropped
 - On Hold
 - Star ratings
@@ -87,12 +92,14 @@ but must support future multi-user development.
 Personal data must be associated with user_id.
 
 Shared catalog data:
+
 - Dramas
 - Actors
 - Genres
 - Platforms
 
 Personal data:
+
 - Watching status
 - Progress
 - Reviews
