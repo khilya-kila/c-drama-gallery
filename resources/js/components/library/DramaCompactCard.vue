@@ -104,9 +104,9 @@ defineEmits<{
                         <span class="font-medium text-foreground/90">
                             {{ drama.year }}
                         </span>
-                        <span aria-hidden="true">•</span>
+                        <span v-if="drama.setting" aria-hidden="true">•</span>
                     </template>
-                    <span>{{ drama.setting }}</span>
+                    <span v-if="drama.setting">{{ drama.setting }}</span>
                     <template v-if="drama.platform">
                         <span aria-hidden="true">•</span>
                         <span class="inline-flex items-center gap-1">

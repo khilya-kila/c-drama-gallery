@@ -1,6 +1,13 @@
 export type DramaStatus = 'watching' | 'completed' | 'plan_to_watch';
 
-export type DramaSetting = 'Historical' | 'Modern';
+export type DramaSetting = 'Historical' | 'Modern' | (string & {});
+
+export type DramaSettingItem = {
+    id: number;
+    name: string;
+    slug: string;
+    dramasCount?: number | null;
+};
 
 export type DramaGenre =
     | 'Romance'
@@ -65,7 +72,7 @@ export type DramaPreviewItem = {
     totalEpisodes?: number | null;
     watchedEpisodes?: number;
     status: DramaStatus;
-    setting: DramaSetting;
+    setting?: DramaSetting | null;
     genres: DramaGenre[];
     genreItems?: GenreItem[];
     cast?: CastMemberItem[];

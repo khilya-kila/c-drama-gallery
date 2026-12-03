@@ -6,6 +6,7 @@ use App\Http\Requests\StoreDramaRequest;
 use App\Http\Requests\UpdateDramaRequest;
 use App\Models\Actor;
 use App\Models\Drama;
+use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
 use App\Models\Ost;
@@ -76,6 +77,12 @@ class DramaController extends Controller
             ->map(fn (Genre $genre) => DiaryPresenter::genre($genre))
             ->values();
 
+        $settings = DramaSetting::query()
+            ->orderBy('name')
+            ->get()
+            ->map(fn (DramaSetting $setting) => DiaryPresenter::dramaSetting($setting))
+            ->values();
+
         $actors = Actor::query()
             ->orderBy('name')
             ->get()
@@ -89,6 +96,7 @@ class DramaController extends Controller
             'quotes' => $quotes,
             'osts' => $osts,
             'genres' => $genres,
+            'settings' => $settings,
             'actors' => $actors,
         ]);
     }
@@ -115,7 +123,7 @@ class DramaController extends Controller
                 'banner_path' => $bannerPath,
                 'synopsis' => $validated['synopsis'] ?? null,
                 'release_year' => $validated['release_year'] ?? null,
-                'setting' => $validated['setting'],
+                'setting' => $validated['setting'] ?? null,
                 'director' => $validated['director'] ?? null,
                 'platform' => $validated['platform'] ?? null,
                 'total_episodes' => $validated['total_episodes'] ?? null,
@@ -195,7 +203,7 @@ class DramaController extends Controller
                 'banner_path' => $bannerPath,
                 'synopsis' => $validated['synopsis'] ?? null,
                 'release_year' => $validated['release_year'] ?? null,
-                'setting' => $validated['setting'],
+                'setting' => $validated['setting'] ?? null,
                 'director' => $validated['director'] ?? null,
                 'platform' => $validated['platform'] ?? null,
                 'total_episodes' => $validated['total_episodes'] ?? null,

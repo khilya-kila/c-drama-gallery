@@ -38,7 +38,7 @@ class StoreDramaRequest extends FormRequest
             'banner' => ['nullable', 'image', 'max:6144'],
             'synopsis' => ['nullable', 'string', 'max:5000'],
             'release_year' => ['nullable', 'integer', 'min:1950', 'max:2035'],
-            'setting' => ['required', 'string', Rule::in(Drama::SETTINGS)],
+            'setting' => ['nullable', 'string', 'max:80'],
             'director' => ['nullable', 'string', 'max:160'],
             'platform' => ['nullable', 'string', 'max:100'],
             'total_episodes' => ['nullable', 'integer', 'min:1', 'max:500'],

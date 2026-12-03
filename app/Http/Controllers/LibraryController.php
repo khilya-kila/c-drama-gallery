@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\LibraryFilterRequest;
 use App\Models\Actor;
 use App\Models\Drama;
+use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
 use App\Support\DiaryPresenter;
+use App\Support\DramaLibraryQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,15 +18,38 @@ use Inertia\Response;
 
 class LibraryController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(LibraryFilterRequest $request): Response
     {
         $user = $request->user();
+        $filters = $request->normalizedFilters();
 
-        $entries = LibraryEntry::query()
+        $filteredEntries = DramaLibraryQuery::build($user, $filters)->get();
+
+        $allUserEntries = LibraryEntry::query()
             ->where('user_id', $user->id)
-            ->with(['drama.genres', 'drama.actors'])
-            ->latest('id')
+            ->with('drama')
             ->get();
+
+        $statusCounts = [
+            'all' => $allUserEntries->count(),
+            'watching' => $allUserEntries->where('status', 'watching')->count(),
+            'completed' => $allUserEntries->where('status', 'completed')->count(),
+            'plan_to_watch' => $allUserEntries->where('status', 'plan_to_watch')->count(),
+        ];
+
+        $availablePlatforms = $allUserEntries
+            ->pluck('drama.platform')
+            ->filter(fn (?string $platform) => $platform !== null && trim($platform) !== '')
+            ->unique(fn (string $platform) => mb_strtolower($platform))
+            ->sort()
+            ->values();
+
+        $availableYears = $allUserEntries
+            ->pluck('drama.release_year')
+            ->filter()
+            ->unique()
+            ->sortDesc()
+            ->values();
 
         $genres = Genre::query()
             ->withCount(['dramas' => function ($query) use ($user): void {
@@ -34,20 +60,40 @@ class LibraryController extends Controller
             ->map(fn (Genre $genre) => DiaryPresenter::genre($genre))
             ->values();
 
+        $settingCounts = $allUserEntries
+            ->pluck('drama.setting')
+            ->filter()
+            ->countBy(fn (string $name) => mb_strtolower($name));
+
+        $settings = DramaSetting::query()
+            ->orderBy('name')
+            ->get()
+            ->map(fn (DramaSetting $setting) => DiaryPresenter::dramaSetting(
+                $setting,
+                (int) ($settingCounts[mb_strtolower($setting->name)] ?? 0),
+            ))
+            ->values();
+
         $actors = Actor::query()
             ->orderBy('name')
             ->get()
             ->map(fn (Actor $actor) => DiaryPresenter::actor($actor))
             ->values();
 
-        $dramas = $entries
+        $dramas = $filteredEntries
             ->map(fn (LibraryEntry $entry) => DiaryPresenter::dramaFromEntry($entry))
             ->values();
 
         return Inertia::render('Library', [
             'dramas' => $dramas,
             'genres' => $genres,
+            'settings' => $settings,
             'actors' => $actors,
+            'filters' => $filters,
+            'totalLibraryCount' => $allUserEntries->count(),
+            'statusCounts' => $statusCounts,
+            'availablePlatforms' => $availablePlatforms,
+            'availableYears' => $availableYears,
         ]);
     }
 

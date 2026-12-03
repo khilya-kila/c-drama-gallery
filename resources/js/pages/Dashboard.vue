@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowRight, CalendarHeart, Sparkles } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -14,17 +14,23 @@ import QuoteOfDayCard from '@/components/dashboard/QuoteOfDayCard.vue';
 import WatchingStatsCard from '@/components/dashboard/WatchingStatsCard.vue';
 import DramaPosterCard from '@/components/DramaPosterCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
-import {
-    dailyQuotesMock,
-    favoriteActorsMock,
-    favoriteGenreStats,
-    heroSpotlights,
-    initialDashboardDramas,
-    latestReviewsMock,
-} from '@/data/dashboardMock';
 import { dashboard } from '@/routes';
-import { index as libraryIndex } from '@/routes/library';
-import type { DramaGenre, DramaPreviewItem, DramaStatus } from '@/types';
+import {
+    favorite as toggleFavoriteRoute,
+    index as libraryIndex,
+    progress as incrementProgressRoute,
+    status as updateStatusRoute,
+} from '@/routes/library';
+import type {
+    DailyQuote,
+    DramaGenre,
+    DramaPreviewItem,
+    DramaReviewPreview,
+    DramaStatus,
+    FavoriteActorPreview,
+    GenreStat,
+    HeroSpotlight,
+} from '@/types';
 
 defineOptions({
     layout: {
@@ -36,6 +42,17 @@ defineOptions({
         ],
     },
 });
+
+const props = defineProps<{
+    spotlights: HeroSpotlight[];
+    dramas: DramaPreviewItem[];
+    reviews: DramaReviewPreview[];
+    favoriteActors: FavoriteActorPreview[];
+    quotes: DailyQuote[];
+    favoriteGenres: GenreStat[];
+    availableGenres: DramaGenre[];
+    reviewsCount: number;
+}>();
 
 type StatusFilter = 'all' | DramaStatus;
 
@@ -56,22 +73,8 @@ const todayLabel = new Intl.DateTimeFormat('en-US', {
     day: 'numeric',
 }).format(new Date());
 
-const dramas = ref<DramaPreviewItem[]>(
-    initialDashboardDramas.map((drama) => ({ ...drama })),
-);
 const selectedStatus = ref<StatusFilter>('all');
 const selectedGenre = ref<DramaGenre | null>(null);
-
-const availableGenres: DramaGenre[] = [
-    'Romance',
-    'Historical',
-    'Fantasy',
-    'Modern',
-    'Xianxia',
-    'Wuxia',
-    'Drama',
-    'Suspense',
-];
 
 const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -81,17 +84,17 @@ const statusTabs: { value: StatusFilter; label: string }[] = [
 ];
 
 const currentlyWatchingDramas = computed(() =>
-    dramas.value.filter((drama) => drama.status === 'watching').slice(0, 3),
+    props.dramas.filter((drama) => drama.status === 'watching').slice(0, 3),
 );
 
 const planToWatchDramas = computed(() =>
-    dramas.value
+    props.dramas
         .filter((drama) => drama.status === 'plan_to_watch')
         .slice(0, 3),
 );
 
 const filteredRecentlyAdded = computed(() => {
-    const matches = dramas.value.filter((drama) => {
+    const matches = props.dramas.filter((drama) => {
         const matchesStatus =
             selectedStatus.value === 'all' ||
             drama.status === selectedStatus.value;
@@ -109,17 +112,17 @@ const filteredRecentlyAdded = computed(() => {
 });
 
 const statusCounts = computed(() => ({
-    all: dramas.value.length,
-    watching: dramas.value.filter((d) => d.status === 'watching').length,
-    completed: dramas.value.filter((d) => d.status === 'completed').length,
-    plan_to_watch: dramas.value.filter((d) => d.status === 'plan_to_watch')
+    all: props.dramas.length,
+    watching: props.dramas.filter((d) => d.status === 'watching').length,
+    completed: props.dramas.filter((d) => d.status === 'completed').length,
+    plan_to_watch: props.dramas.filter((d) => d.status === 'plan_to_watch')
         .length,
 }));
 
 const totalEpisodesWatched = computed(() =>
-    dramas.value.reduce((total, drama) => {
+    props.dramas.reduce((total, drama) => {
         if (drama.status === 'completed') {
-            return total + (drama.episodes ?? 0);
+            return total + (drama.episodes ?? drama.watchedEpisodes ?? 0);
         }
         if (drama.status === 'watching') {
             return total + (drama.watchedEpisodes ?? 0);
@@ -134,42 +137,36 @@ const toggleGenre = (genre: DramaGenre) => {
 };
 
 const toggleFavorite = (id: number) => {
-    const target = dramas.value.find((drama) => drama.id === id);
-    if (target) {
-        target.isFavorite = !target.isFavorite;
-    }
+    router.patch(
+        toggleFavoriteRoute(id).url,
+        {},
+        {
+            preserveScroll: true,
+            onError: () => toast.error('Could not update favorite status.'),
+        },
+    );
 };
 
 const incrementEpisode = (id: number) => {
-    const target = dramas.value.find((drama) => drama.id === id);
-    if (!target) {
-        return;
-    }
-
-    const nextEpisode = (target.watchedEpisodes ?? 0) + 1;
-    if (target.episodes && nextEpisode >= target.episodes) {
-        target.watchedEpisodes = target.episodes;
-        target.status = 'completed';
-        target.addedAtLabel = 'Finished today';
-        toast.success(`Completed "${target.title}" ♡`);
-        return;
-    }
-
-    target.watchedEpisodes = nextEpisode;
-    target.addedAtLabel = 'Updated just now';
-    toast.success(`Logged Episode ${nextEpisode} of "${target.title}"`);
+    router.patch(
+        incrementProgressRoute(id).url,
+        {},
+        {
+            preserveScroll: true,
+            onError: () => toast.error('Could not update episode progress.'),
+        },
+    );
 };
 
 const startWatching = (id: number) => {
-    const target = dramas.value.find((drama) => drama.id === id);
-    if (!target) {
-        return;
-    }
-
-    target.status = 'watching';
-    target.watchedEpisodes = 1;
-    target.addedAtLabel = 'Started today';
-    toast.success(`Moved "${target.title}" to Currently Watching`);
+    router.patch(
+        updateStatusRoute(id).url,
+        { status: 'watching' },
+        {
+            preserveScroll: true,
+            onError: () => toast.error('Could not update drama status.'),
+        },
+    );
 };
 </script>
 
@@ -222,7 +219,7 @@ const startWatching = (id: number) => {
         </header>
 
         <!-- 2. Cinematic Hero Banner -->
-        <DashboardHeroBanner :spotlights="heroSpotlights" />
+        <DashboardHeroBanner :spotlights="spotlights" />
 
         <!-- Main Content + Right Editorial Column -->
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_328px]">
@@ -294,7 +291,10 @@ const startWatching = (id: number) => {
                             </button>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div
+                            v-if="availableGenres.length > 0"
+                            class="flex flex-wrap items-center gap-2"
+                        >
                             <GenreBadge
                                 v-for="genre in availableGenres"
                                 :key="genre"
@@ -321,14 +321,30 @@ const startWatching = (id: number) => {
 
                     <BaseCard v-else padding="lg" class="text-center">
                         <p class="font-editorial text-xl font-semibold">
-                            No dramas match this filter yet
+                            {{
+                                dramas.length === 0
+                                    ? 'No dramas in your library yet'
+                                    : 'No dramas match this filter yet'
+                            }}
                         </p>
                         <p class="mt-1 text-sm text-muted-foreground">
-                            Try switching back to All statuses or clearing the
-                            active genre filter.
+                            {{
+                                dramas.length === 0
+                                    ? 'Visit My Library to add your first C-Drama.'
+                                    : 'Try switching back to All statuses or clearing the active genre filter.'
+                            }}
                         </p>
                         <div class="mt-4">
                             <BaseButton
+                                v-if="dramas.length === 0"
+                                :href="libraryIndex()"
+                                variant="primary"
+                                size="sm"
+                            >
+                                Open My Library
+                            </BaseButton>
+                            <BaseButton
+                                v-else
                                 variant="secondary"
                                 size="sm"
                                 @click="
@@ -343,13 +359,13 @@ const startWatching = (id: number) => {
                 </section>
 
                 <!-- 6. Latest Reviews (no star/numeric ratings) -->
-                <LatestReviewsSection :reviews="latestReviewsMock" />
+                <LatestReviewsSection :reviews="reviews" />
             </div>
 
             <!-- Right Editorial Column -->
             <aside class="space-y-6">
                 <!-- 9. Quote of the Day -->
-                <QuoteOfDayCard :quotes="dailyQuotesMock" />
+                <QuoteOfDayCard :quotes="quotes" />
 
                 <!-- 8. Watching Statistics -->
                 <WatchingStatsCard
@@ -357,12 +373,12 @@ const startWatching = (id: number) => {
                     :completed-count="statusCounts.completed"
                     :plan-to-watch-count="statusCounts.plan_to_watch"
                     :episodes-watched="totalEpisodesWatched"
-                    :reviews-count="latestReviewsMock.length"
-                    :favorite-genres="favoriteGenreStats"
+                    :reviews-count="reviewsCount"
+                    :favorite-genres="favoriteGenres"
                 />
 
                 <!-- 7. Favorite Actors -->
-                <FavoriteActorsCard :actors="favoriteActorsMock" />
+                <FavoriteActorsCard :actors="favoriteActors" />
 
                 <!-- 5. Plan to Watch Preview -->
                 <PlanToWatchCard

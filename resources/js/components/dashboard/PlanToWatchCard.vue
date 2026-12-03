@@ -4,6 +4,7 @@ import { ArrowRight, Bell, Play } from '@lucide/vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import type { DramaPreviewItem } from '@/types';
 
@@ -60,17 +61,21 @@ defineEmits<{
                     />
                 </div>
 
-                <div class="min-w-0 flex-1 space-y-1">
+                <Link
+                    :href="showDrama(drama.id)"
+                    class="min-w-0 flex-1 space-y-1"
+                >
                     <p
-                        class="font-editorial truncate text-base leading-tight font-semibold text-foreground"
+                        class="font-editorial truncate text-base leading-tight font-semibold text-foreground transition-colors hover:text-primary"
                     >
                         {{ drama.title }}
                     </p>
                     <p class="truncate text-[11px] text-muted-foreground">
-                        {{ drama.episodes }} eps • {{ drama.genres[0] }}
+                        {{ drama.episodes }} eps •
+                        {{ drama.genres[0] ?? drama.setting }}
                     </p>
                     <StatusBadge status="plan_to_watch" size="sm" />
-                </div>
+                </Link>
 
                 <BaseButton
                     variant="soft"

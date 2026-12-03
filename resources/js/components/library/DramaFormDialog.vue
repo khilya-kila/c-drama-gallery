@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import {
+    Compass,
     Heart,
     ImagePlus,
     Plus,
@@ -27,6 +28,7 @@ import type {
     ActorItem,
     DramaPreviewItem,
     DramaSetting,
+    DramaSettingItem,
     DramaStatus,
     GenreItem,
 } from '@/types';
@@ -41,6 +43,7 @@ type Props = {
     open: boolean;
     drama?: DramaPreviewItem | null;
     genres: GenreItem[];
+    settings: DramaSettingItem[];
     actors: ActorItem[];
 };
 
@@ -51,6 +54,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
     'update:open': [value: boolean];
     openGenres: [];
+    openSettings: [];
 }>();
 
 const isEditing = computed(() => props.drama !== null);
@@ -106,7 +110,7 @@ const resetFormFromProps = () => {
         form.chinese_title =
             props.drama.rawChineseTitle ?? props.drama.chineseTitle ?? '';
         form.release_year = props.drama.year ?? '';
-        form.setting = props.drama.setting ?? 'Historical';
+        form.setting = props.drama.setting ?? '';
         form.director = props.drama.director ?? '';
         form.platform = props.drama.platform ?? '';
         form.total_episodes = props.drama.episodes ?? '';
@@ -130,7 +134,7 @@ const resetFormFromProps = () => {
         form.original_title = '';
         form.chinese_title = '';
         form.release_year = '';
-        form.setting = 'Historical';
+        form.setting = props.settings[0]?.name ?? 'Historical';
         form.director = '';
         form.platform = '';
         form.total_episodes = '';
@@ -238,7 +242,7 @@ const submit = () => {
         original_title: form.original_title || null,
         chinese_title: form.chinese_title || null,
         release_year: form.release_year || null,
-        setting: form.setting,
+        setting: form.setting || null,
         director: form.director || null,
         platform: form.platform || null,
         total_episodes: form.total_episodes || null,
@@ -484,15 +488,42 @@ const submit = () => {
                     </div>
 
                     <div class="space-y-1.5">
-                        <label class="text-xs font-medium text-foreground">
-                            Setting <span class="text-primary">*</span>
-                        </label>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-medium text-foreground">
+                                Setting
+                            </label>
+                            <button
+                                type="button"
+                                @click="emit('openSettings')"
+                                class="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            >
+                                <Compass class="size-3" />
+                                <span>Manage</span>
+                            </button>
+                        </div>
                         <select
                             v-model="form.setting"
                             class="h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm text-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                         >
-                            <option value="Historical">Historical</option>
-                            <option value="Modern">Modern</option>
+                            <option value="">Unspecified</option>
+                            <option
+                                v-for="settingItem in settings"
+                                :key="settingItem.id"
+                                :value="settingItem.name"
+                            >
+                                {{ settingItem.name }}
+                            </option>
+                            <option
+                                v-if="
+                                    form.setting &&
+                                    !settings.some(
+                                        (s) => s.name === form.setting,
+                                    )
+                                "
+                                :value="form.setting"
+                            >
+                                {{ form.setting }}
+                            </option>
                         </select>
                         <InputError :message="errors.setting" />
                     </div>

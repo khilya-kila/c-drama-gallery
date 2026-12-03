@@ -5,6 +5,7 @@ import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import type { DramaPreviewItem } from '@/types';
 
@@ -98,11 +99,13 @@ const progressPercent = (drama: DramaPreviewItem): number => {
                                     {{ drama.platform }}
                                 </span>
                             </div>
-                            <h3
-                                class="font-editorial line-clamp-1 pt-0.5 text-lg leading-tight font-semibold text-foreground"
-                            >
-                                {{ drama.title }}
-                            </h3>
+                            <Link :href="showDrama(drama.id)" class="block">
+                                <h3
+                                    class="font-editorial line-clamp-1 pt-0.5 text-lg leading-tight font-semibold text-foreground transition-colors hover:text-primary"
+                                >
+                                    {{ drama.title }}
+                                </h3>
+                            </Link>
                             <p
                                 v-if="drama.chineseTitle"
                                 class="text-xs text-muted-foreground"

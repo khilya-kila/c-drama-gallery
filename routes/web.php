@@ -3,6 +3,8 @@
 use App\Http\Controllers\ActorController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DramaController;
+use App\Http\Controllers\DramaSearchController;
+use App\Http\Controllers\DramaSettingController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\OstController;
@@ -17,6 +19,7 @@ Route::inertia('/', 'Welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('search', DramaSearchController::class)->name('search.dramas');
 
     Route::get('library', [LibraryController::class, 'index'])->name('library.index');
     Route::patch('library/{drama}/favorite', [LibraryController::class, 'toggleFavorite'])->name('library.favorite');
@@ -32,6 +35,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('genres', [GenreController::class, 'store'])->name('genres.store');
     Route::put('genres/{genre}', [GenreController::class, 'update'])->name('genres.update');
     Route::delete('genres/{genre}', [GenreController::class, 'destroy'])->name('genres.destroy');
+
+    Route::post('drama-settings', [DramaSettingController::class, 'store'])->name('drama-settings.store');
+    Route::put('drama-settings/{dramaSetting}', [DramaSettingController::class, 'update'])->name('drama-settings.update');
+    Route::delete('drama-settings/{dramaSetting}', [DramaSettingController::class, 'destroy'])->name('drama-settings.destroy');
 
     Route::get('actors', [ActorController::class, 'index'])->name('actors.index');
     Route::post('actors', [ActorController::class, 'store'])->name('actors.store');

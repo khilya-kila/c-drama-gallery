@@ -4,10 +4,13 @@ import {
     ArrowUpDown,
     Building2,
     Calendar,
+    Compass,
+    Heart,
     Landmark,
     LayoutGrid,
     LibraryBig,
     List,
+    Loader2,
     Plus,
     RotateCcw,
     Search,
@@ -15,15 +18,17 @@ import {
     Tv,
     X,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import DramaPosterCard from '@/components/DramaPosterCard.vue';
+import GenreBadge from '@/components/GenreBadge.vue';
 import DramaCompactCard from '@/components/library/DramaCompactCard.vue';
 import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
 import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
+import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
 import {
     Select,
     SelectContent,
@@ -31,23 +36,23 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    defaultLibraryFilters,
-    filterAndSortDramas,
-    type GenreFilter,
-    type LibrarySortOption,
-    type LibraryViewMode,
-    type PlatformFilter,
-    type SettingFilter,
-    type StatusFilter,
-    type YearFilter,
+import type {
+    LibrarySortOption,
+    LibraryViewMode,
+    SettingFilter,
+    StatusFilter,
 } from '@/lib/libraryFilters';
 import { destroy as destroyDrama } from '@/routes/dramas';
 import {
     favorite as toggleFavoriteRoute,
     index as libraryIndex,
 } from '@/routes/library';
-import type { ActorItem, DramaPreviewItem, GenreItem } from '@/types';
+import type {
+    ActorItem,
+    DramaPreviewItem,
+    DramaSettingItem,
+    GenreItem,
+} from '@/types';
 
 defineOptions({
     layout: {
@@ -60,26 +65,74 @@ defineOptions({
     },
 });
 
+type ServerLibraryFilters = {
+    q: string;
+    status: StatusFilter;
+    setting: SettingFilter;
+    genres: string[];
+    platform: string;
+    year: string;
+    favorites: boolean;
+    sort: LibrarySortOption;
+};
+
 const props = defineProps<{
     dramas: DramaPreviewItem[];
     genres: GenreItem[];
+    settings: DramaSettingItem[];
     actors: ActorItem[];
+    filters: ServerLibraryFilters;
+    totalLibraryCount: number;
+    statusCounts: {
+        all: number;
+        watching: number;
+        completed: number;
+        plan_to_watch: number;
+    };
+    availablePlatforms: string[];
+    availableYears: number[];
 }>();
 
-const searchQuery = ref(defaultLibraryFilters.searchQuery);
-const selectedStatus = ref<StatusFilter>(defaultLibraryFilters.status);
-const selectedGenre = ref<GenreFilter>(defaultLibraryFilters.genre);
-const selectedSetting = ref<SettingFilter>(defaultLibraryFilters.setting);
-const selectedPlatform = ref<PlatformFilter>(defaultLibraryFilters.platform);
-const selectedYear = ref<YearFilter>(defaultLibraryFilters.year);
-const sortBy = ref<LibrarySortOption>(defaultLibraryFilters.sortBy);
+const searchQuery = ref(props.filters.q ?? '');
+const selectedStatus = ref<StatusFilter>(props.filters.status ?? 'all');
+const selectedSetting = ref<SettingFilter>(props.filters.setting ?? 'all');
+const selectedGenres = ref<string[]>([...(props.filters.genres ?? [])]);
+const selectedPlatform = ref<string>(props.filters.platform ?? 'all');
+const selectedYear = ref<string>(props.filters.year ?? 'all');
+const favoritesOnly = ref<boolean>(Boolean(props.filters.favorites));
+const sortBy = ref<LibrarySortOption>(props.filters.sort ?? 'recently_added');
 const viewMode = ref<LibraryViewMode>('grid');
+const isLoading = ref(false);
 
 const dramaFormOpen = ref(false);
 const editingDrama = ref<DramaPreviewItem | null>(null);
 const genreDialogOpen = ref(false);
+const settingDialogOpen = ref(false);
 const deleteTarget = ref<DramaPreviewItem | null>(null);
 const deleting = ref(false);
+
+let searchDebounce: ReturnType<typeof setTimeout> | null = null;
+
+watch(
+    () => props.filters,
+    (next) => {
+        searchQuery.value = next.q ?? '';
+        selectedStatus.value = next.status ?? 'all';
+        selectedSetting.value = next.setting ?? 'all';
+        selectedGenres.value = [...(next.genres ?? [])];
+        selectedPlatform.value = next.platform ?? 'all';
+        selectedYear.value = next.year ?? 'all';
+        favoritesOnly.value = Boolean(next.favorites);
+        sortBy.value = next.sort ?? 'recently_added';
+    },
+    { deep: true },
+);
+
+onBeforeUnmount(() => {
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+});
 
 const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -88,15 +141,25 @@ const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'plan_to_watch', label: 'Plan to Watch' },
 ];
 
-const settingOptions: {
-    value: SettingFilter;
-    label: string;
-    icon?: typeof Landmark;
-}[] = [
-    { value: 'all', label: 'All Settings' },
-    { value: 'Historical', label: 'Historical', icon: Landmark },
-    { value: 'Modern', label: 'Modern', icon: Building2 },
-];
+const settingIconFor = (name: string) => {
+    const lower = name.trim().toLowerCase();
+    if (lower === 'modern') {
+        return Building2;
+    }
+    if (lower === 'historical' || lower === 'kolosal') {
+        return Landmark;
+    }
+    return Compass;
+};
+
+const settingOptions = computed(() => [
+    { value: 'all' as SettingFilter, label: 'All Settings', icon: undefined },
+    ...props.settings.map((setting) => ({
+        value: setting.name as SettingFilter,
+        label: setting.name,
+        icon: settingIconFor(setting.name),
+    })),
+]);
 
 const sortOptions: { value: LibrarySortOption; label: string }[] = [
     { value: 'recently_added', label: 'Recently Added' },
@@ -108,57 +171,123 @@ const sortOptions: { value: LibrarySortOption; label: string }[] = [
     { value: 'episodes_asc', label: 'Episodes (Fewest)' },
 ];
 
-const availablePlatforms = computed(() => {
-    const set = new Set<string>();
-    for (const drama of props.dramas) {
-        if (drama.platform) {
-            set.add(drama.platform);
-        }
+const buildQueryParams = (): Record<string, unknown> => {
+    const params: Record<string, unknown> = {};
+    const trimmed = searchQuery.value.trim();
+
+    if (trimmed) {
+        params.q = trimmed;
     }
-    return [...set].sort((a, b) => a.localeCompare(b));
-});
-
-const availableYears = computed(() => {
-    const set = new Set<number>();
-    for (const drama of props.dramas) {
-        if (drama.year) {
-            set.add(drama.year);
-        }
+    if (selectedStatus.value !== 'all') {
+        params.status = selectedStatus.value;
     }
-    return [...set].sort((a, b) => b - a);
-});
+    if (selectedSetting.value !== 'all') {
+        params.setting = selectedSetting.value;
+    }
+    if (selectedGenres.value.length > 0) {
+        params.genres = selectedGenres.value;
+    }
+    if (selectedPlatform.value !== 'all') {
+        params.platform = selectedPlatform.value;
+    }
+    if (selectedYear.value !== 'all') {
+        params.year = selectedYear.value;
+    }
+    if (favoritesOnly.value) {
+        params.favorites = 1;
+    }
+    if (sortBy.value !== 'recently_added') {
+        params.sort = sortBy.value;
+    }
 
-const statusCounts = computed(() => ({
-    all: props.dramas.length,
-    watching: props.dramas.filter((drama) => drama.status === 'watching')
-        .length,
-    completed: props.dramas.filter((drama) => drama.status === 'completed')
-        .length,
-    plan_to_watch: props.dramas.filter(
-        (drama) => drama.status === 'plan_to_watch',
-    ).length,
-}));
+    return params;
+};
 
-const filteredDramas = computed(() =>
-    filterAndSortDramas(props.dramas, {
-        searchQuery: searchQuery.value,
-        status: selectedStatus.value,
-        genre: selectedGenre.value,
-        setting: selectedSetting.value,
-        platform: selectedPlatform.value,
-        year: selectedYear.value,
-        sortBy: sortBy.value,
-    }),
-);
+const syncLibraryQuery = () => {
+    isLoading.value = true;
+    router.get(libraryIndex().url, buildQueryParams() as any, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        onFinish: () => {
+            isLoading.value = false;
+        },
+    });
+};
+
+const onSearchInput = () => {
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+    searchDebounce = setTimeout(() => {
+        syncLibraryQuery();
+    }, 250);
+};
+
+const submitSearchNow = () => {
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+    syncLibraryQuery();
+};
+
+const clearSearch = () => {
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+    searchQuery.value = '';
+    syncLibraryQuery();
+};
+
+const setStatus = (status: StatusFilter) => {
+    selectedStatus.value = status;
+    syncLibraryQuery();
+};
+
+const setSetting = (setting: SettingFilter) => {
+    selectedSetting.value = setting;
+    syncLibraryQuery();
+};
+
+const toggleFavoritesFilter = () => {
+    favoritesOnly.value = !favoritesOnly.value;
+    syncLibraryQuery();
+};
+
+const toggleGenreFilter = (genreName: string) => {
+    const index = selectedGenres.value.indexOf(genreName);
+    if (index >= 0) {
+        selectedGenres.value.splice(index, 1);
+    } else {
+        selectedGenres.value.push(genreName);
+    }
+    syncLibraryQuery();
+};
+
+const onPlatformChange = (value: unknown) => {
+    selectedPlatform.value = String(value ?? 'all');
+    syncLibraryQuery();
+};
+
+const onYearChange = (value: unknown) => {
+    selectedYear.value = String(value ?? 'all');
+    syncLibraryQuery();
+};
+
+const onSortChange = (value: unknown) => {
+    sortBy.value = (value as LibrarySortOption) ?? 'recently_added';
+    syncLibraryQuery();
+};
 
 const hasActiveFilters = computed(
     () =>
         searchQuery.value.trim().length > 0 ||
         selectedStatus.value !== 'all' ||
-        selectedGenre.value !== 'all' ||
         selectedSetting.value !== 'all' ||
+        selectedGenres.value.length > 0 ||
         selectedPlatform.value !== 'all' ||
-        selectedYear.value !== 'all',
+        selectedYear.value !== 'all' ||
+        favoritesOnly.value,
 );
 
 const activeFilterChips = computed(() => {
@@ -167,10 +296,8 @@ const activeFilterChips = computed(() => {
     if (searchQuery.value.trim()) {
         chips.push({
             key: 'search',
-            label: `Title: “${searchQuery.value.trim()}”`,
-            clear: () => {
-                searchQuery.value = '';
-            },
+            label: `Search: “${searchQuery.value.trim()}”`,
+            clear: clearSearch,
         });
     }
 
@@ -181,19 +308,7 @@ const activeFilterChips = computed(() => {
         chips.push({
             key: 'status',
             label: `Status: ${statusLabel}`,
-            clear: () => {
-                selectedStatus.value = 'all';
-            },
-        });
-    }
-
-    if (selectedGenre.value !== 'all') {
-        chips.push({
-            key: 'genre',
-            label: `Genre: ${selectedGenre.value}`,
-            clear: () => {
-                selectedGenre.value = 'all';
-            },
+            clear: () => setStatus('all'),
         });
     }
 
@@ -201,9 +316,26 @@ const activeFilterChips = computed(() => {
         chips.push({
             key: 'setting',
             label: `Setting: ${selectedSetting.value}`,
+            clear: () => setSetting('all'),
+        });
+    }
+
+    if (favoritesOnly.value) {
+        chips.push({
+            key: 'favorites',
+            label: 'Favorites ♡',
             clear: () => {
-                selectedSetting.value = 'all';
+                favoritesOnly.value = false;
+                syncLibraryQuery();
             },
+        });
+    }
+
+    for (const genreName of selectedGenres.value) {
+        chips.push({
+            key: `genre-${genreName}`,
+            label: `Genre: ${genreName}`,
+            clear: () => toggleGenreFilter(genreName),
         });
     }
 
@@ -211,9 +343,7 @@ const activeFilterChips = computed(() => {
         chips.push({
             key: 'platform',
             label: `Platform: ${selectedPlatform.value}`,
-            clear: () => {
-                selectedPlatform.value = 'all';
-            },
+            clear: () => onPlatformChange('all'),
         });
     }
 
@@ -221,9 +351,7 @@ const activeFilterChips = computed(() => {
         chips.push({
             key: 'year',
             label: `Year: ${selectedYear.value}`,
-            clear: () => {
-                selectedYear.value = 'all';
-            },
+            clear: () => onYearChange('all'),
         });
     }
 
@@ -231,13 +359,18 @@ const activeFilterChips = computed(() => {
 });
 
 const resetAllFilters = () => {
-    searchQuery.value = defaultLibraryFilters.searchQuery;
-    selectedStatus.value = defaultLibraryFilters.status;
-    selectedGenre.value = defaultLibraryFilters.genre;
-    selectedSetting.value = defaultLibraryFilters.setting;
-    selectedPlatform.value = defaultLibraryFilters.platform;
-    selectedYear.value = defaultLibraryFilters.year;
-    sortBy.value = defaultLibraryFilters.sortBy;
+    if (searchDebounce) {
+        clearTimeout(searchDebounce);
+    }
+    searchQuery.value = '';
+    selectedStatus.value = 'all';
+    selectedSetting.value = 'all';
+    selectedGenres.value = [];
+    selectedPlatform.value = 'all';
+    selectedYear.value = 'all';
+    favoritesOnly.value = false;
+    sortBy.value = 'recently_added';
+    syncLibraryQuery();
 };
 
 const openCreateDrama = () => {
@@ -292,7 +425,7 @@ const confirmDeleteDrama = () => {
         <header
             class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/85 px-5 py-5 shadow-card backdrop-blur-sm lg:flex-row lg:items-center lg:px-6"
         >
-            <div class="space-y-1.5">
+            <div class="min-w-0 flex-1 space-y-1.5">
                 <div
                     class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                 >
@@ -315,28 +448,39 @@ const confirmDeleteDrama = () => {
                 >
                     My Library ♡
                 </h1>
-                <p class="max-w-2xl text-sm text-muted-foreground">
-                    Browse and manage your Chinese drama shelf across Watching,
-                    Completed, and Plan to Watch.
+                <p class="max-w-lg text-sm text-muted-foreground">
+                    Browse and search your Chinese drama shelf by title, Chinese
+                    title, actor, character, genre, era, or streaming platform.
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div
+                class="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end"
+            >
                 <BaseButton
                     variant="secondary"
-                    size="md"
+                    size="sm"
                     @click="genreDialogOpen = true"
                 >
-                    <Sparkles class="size-4 text-primary" />
+                    <Sparkles class="size-3.5 text-primary" />
                     <span>Manage Genres</span>
                 </BaseButton>
 
                 <BaseButton
+                    variant="secondary"
+                    size="sm"
+                    @click="settingDialogOpen = true"
+                >
+                    <Compass class="size-3.5 text-primary" />
+                    <span>Manage Settings</span>
+                </BaseButton>
+
+                <BaseButton
                     variant="primary"
-                    size="md"
+                    size="sm"
                     @click="openCreateDrama"
                 >
-                    <Plus class="size-4" />
+                    <Plus class="size-3.5" />
                     <span>Add Drama</span>
                 </BaseButton>
 
@@ -380,7 +524,7 @@ const confirmDeleteDrama = () => {
 
         <!-- Status Tabs + Combined Filter & Sort Toolbar -->
         <section aria-label="Library filters and sorting" class="space-y-4">
-            <!-- Status Pills (Only 3 allowed statuses + All) -->
+            <!-- Status Pills + Setting + Favorites -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div
                     class="flex flex-wrap items-center gap-2"
@@ -391,7 +535,7 @@ const confirmDeleteDrama = () => {
                         v-for="tab in statusTabs"
                         :key="tab.value"
                         type="button"
-                        @click="selectedStatus = tab.value"
+                        @click="setStatus(tab.value)"
                         :aria-pressed="selectedStatus === tab.value"
                         :class="[
                             'inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium transition-all sm:text-sm',
@@ -412,6 +556,29 @@ const confirmDeleteDrama = () => {
                             {{ statusCounts[tab.value] }}
                         </span>
                     </button>
+
+                    <!-- Favorites Filter Toggle -->
+                    <button
+                        type="button"
+                        @click="toggleFavoritesFilter"
+                        :aria-pressed="favoritesOnly"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all sm:text-sm',
+                            favoritesOnly
+                                ? 'border-primary bg-blush text-blush-foreground shadow-xs'
+                                : 'border-border bg-card text-foreground/80 hover:border-primary/40 hover:bg-secondary/70',
+                        ]"
+                    >
+                        <Heart
+                            class="size-3.5"
+                            :class="
+                                favoritesOnly
+                                    ? 'fill-primary text-primary'
+                                    : 'text-primary'
+                            "
+                        />
+                        <span>Favorites</span>
+                    </button>
                 </div>
 
                 <!-- Setting Filter Pills: Historical & Modern -->
@@ -424,7 +591,7 @@ const confirmDeleteDrama = () => {
                         v-for="option in settingOptions"
                         :key="option.value"
                         type="button"
-                        @click="selectedSetting = option.value"
+                        @click="setSetting(option.value)"
                         :aria-pressed="selectedSetting === option.value"
                         :class="[
                             'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all',
@@ -443,63 +610,53 @@ const confirmDeleteDrama = () => {
                 </div>
             </div>
 
-            <!-- Search, Genre, Platform, Year & Sort Controls -->
-            <BaseCard padding="sm" class="bg-card/90 backdrop-blur-sm">
+            <!-- Search, Platform, Year, Sort & Multiple Genre Pills -->
+            <BaseCard
+                padding="sm"
+                class="space-y-3 bg-card/90 backdrop-blur-sm"
+            >
                 <div
-                    class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]"
+                    class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.75fr)_repeat(3,minmax(0,1fr))]"
                 >
-                    <!-- Search by Drama Title -->
-                    <label class="relative flex items-center">
-                        <span class="sr-only">Search by drama title</span>
-                        <Search
-                            class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
-                        />
-                        <input
-                            v-model="searchQuery"
-                            type="text"
-                            placeholder="Search by drama title..."
-                            class="h-9.5 w-full rounded-full border border-border/80 bg-background/80 pr-9 pl-9.5 text-xs text-foreground shadow-2xs transition-all placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none sm:text-sm"
-                        />
-                        <button
-                            v-if="searchQuery"
-                            type="button"
-                            @click="searchQuery = ''"
-                            aria-label="Clear title search"
-                            class="absolute right-2.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                        >
-                            <X class="size-3.5" />
-                        </button>
-                    </label>
-
-                    <!-- Filter by Genre -->
-                    <Select v-model="selectedGenre">
-                        <SelectTrigger
-                            aria-label="Filter by genre"
-                            class="h-9.5 w-full rounded-full border-border/80 bg-background/80 px-3.5 text-xs shadow-2xs sm:text-sm"
-                        >
-                            <span class="flex items-center gap-2 truncate">
-                                <Sparkles
-                                    class="size-3.5 shrink-0 text-primary"
-                                />
-                                <SelectValue placeholder="All Genres" />
+                    <!-- Search by title, actor, character, genre, setting, platform -->
+                    <form @submit.prevent="submitSearchNow" role="search">
+                        <label class="relative flex items-center">
+                            <span class="sr-only">
+                                Search dramas by title, actor, character, genre,
+                                setting, or platform
                             </span>
-                        </SelectTrigger>
-                        <SelectContent
-                            class="rounded-2xl border-border/80 bg-popover shadow-card-hover"
-                        >
-                            <SelectItem value="all">All Genres</SelectItem>
-                            <SelectItem
-                                v-for="genre in genres"
-                                :key="genre.id"
-                                :value="genre.name"
+                            <Search
+                                class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
+                            />
+                            <input
+                                v-model="searchQuery"
+                                type="text"
+                                role="searchbox"
+                                @input="onSearchInput"
+                                placeholder="Search title, actor, genre, platform..."
+                                class="h-9.5 w-full rounded-full border border-border/80 bg-background/80 pr-9 pl-9.5 text-xs text-foreground shadow-2xs transition-all placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none sm:text-sm"
+                            />
+                            <Loader2
+                                v-if="isLoading"
+                                class="pointer-events-none absolute right-3 size-3.5 animate-spin text-primary"
+                            />
+                            <button
+                                v-else-if="searchQuery"
+                                type="button"
+                                @click="clearSearch"
+                                aria-label="Clear title search"
+                                class="absolute right-2.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                             >
-                                {{ genre.name }}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
+                                <X class="size-3.5" />
+                            </button>
+                        </label>
+                    </form>
 
                     <!-- Filter by Streaming Platform -->
-                    <Select v-model="selectedPlatform">
+                    <Select
+                        :model-value="selectedPlatform"
+                        @update:model-value="onPlatformChange"
+                    >
                         <SelectTrigger
                             aria-label="Filter by streaming platform"
                             class="h-9.5 w-full rounded-full border-border/80 bg-background/80 px-3.5 text-xs shadow-2xs sm:text-sm"
@@ -524,7 +681,10 @@ const confirmDeleteDrama = () => {
                     </Select>
 
                     <!-- Filter by Release Year -->
-                    <Select v-model="selectedYear">
+                    <Select
+                        :model-value="selectedYear"
+                        @update:model-value="onYearChange"
+                    >
                         <SelectTrigger
                             aria-label="Filter by release year"
                             class="h-9.5 w-full rounded-full border-border/80 bg-background/80 px-3.5 text-xs shadow-2xs sm:text-sm"
@@ -551,7 +711,10 @@ const confirmDeleteDrama = () => {
                     </Select>
 
                     <!-- Sorting Options -->
-                    <Select v-model="sortBy">
+                    <Select
+                        :model-value="sortBy"
+                        @update:model-value="onSortChange"
+                    >
                         <SelectTrigger
                             aria-label="Sort dramas"
                             class="h-9.5 w-full rounded-full border-border/80 bg-background/80 px-3.5 text-xs shadow-2xs sm:text-sm"
@@ -576,18 +739,48 @@ const confirmDeleteDrama = () => {
                         </SelectContent>
                     </Select>
                 </div>
+
+                <!-- Multi-Genre Filter Pills -->
+                <div
+                    v-if="genres.length > 0"
+                    class="flex flex-wrap items-center gap-1.5 border-t border-border/50 pt-2.5"
+                    role="group"
+                    aria-label="Filter by genres"
+                >
+                    <span
+                        class="mr-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
+                    >
+                        <Sparkles class="size-3 text-primary" />
+                        <span>Genres:</span>
+                    </span>
+                    <GenreBadge
+                        v-for="genre in genres"
+                        :key="genre.id"
+                        :genre="genre.name"
+                        clickable
+                        size="sm"
+                        :active="selectedGenres.includes(genre.name)"
+                        @click="toggleGenreFilter(genre.name)"
+                    />
+                </div>
             </BaseCard>
 
             <!-- Results Count & Active Filter Chips -->
             <div
                 class="flex flex-wrap items-center justify-between gap-2.5 text-xs text-muted-foreground"
             >
-                <p>
-                    Showing
-                    <span class="font-semibold text-foreground">{{
-                        filteredDramas.length
-                    }}</span>
-                    of {{ dramas.length }} dramas
+                <p class="inline-flex items-center gap-2">
+                    <span>
+                        Showing
+                        <span class="font-semibold text-foreground">{{
+                            dramas.length
+                        }}</span>
+                        of {{ totalLibraryCount }} dramas
+                    </span>
+                    <Loader2
+                        v-if="isLoading"
+                        class="size-3.5 animate-spin text-primary"
+                    />
                 </p>
 
                 <div
@@ -618,14 +811,18 @@ const confirmDeleteDrama = () => {
         </section>
 
         <!-- Drama Collection Output: Grid View or Compact View -->
-        <section v-if="filteredDramas.length > 0" aria-label="Drama collection">
+        <section
+            v-if="dramas.length > 0"
+            aria-label="Drama collection"
+            :class="{ 'opacity-75 transition-opacity': isLoading }"
+        >
             <!-- Poster Grid View -->
             <div
                 v-if="viewMode === 'grid'"
                 class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
             >
                 <DramaPosterCard
-                    v-for="drama in filteredDramas"
+                    v-for="drama in dramas"
                     :key="drama.id"
                     :drama="drama"
                     show-library-meta
@@ -639,7 +836,7 @@ const confirmDeleteDrama = () => {
             <!-- Compact View -->
             <div v-else class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 <DramaCompactCard
-                    v-for="drama in filteredDramas"
+                    v-for="drama in dramas"
                     :key="drama.id"
                     :drama="drama"
                     show-actions
@@ -650,9 +847,9 @@ const confirmDeleteDrama = () => {
             </div>
         </section>
 
-        <!-- Empty State (no dramas in DB yet vs filter mismatch) -->
+        <!-- Empty State (no dramas in DB yet vs search/filter mismatch) -->
         <BaseCard
-            v-else-if="dramas.length === 0"
+            v-else-if="totalLibraryCount === 0"
             variant="blush"
             padding="lg"
             class="text-center"
@@ -685,11 +882,11 @@ const confirmDeleteDrama = () => {
                 <p
                     class="font-editorial text-2xl font-semibold text-foreground"
                 >
-                    No dramas match these filters yet
+                    No dramas match your search or filters
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    Try adjusting your title search or clearing one of the
-                    active genre, status, setting, year, or platform filters.
+                    Try another keyword (title, Chinese title, actor, character,
+                    genre, setting, or platform) or reset your active filters.
                 </p>
                 <div class="pt-3">
                     <BaseButton
@@ -710,8 +907,10 @@ const confirmDeleteDrama = () => {
             @update:open="dramaFormOpen = $event"
             :drama="editingDrama"
             :genres="genres"
+            :settings="settings"
             :actors="actors"
             @open-genres="genreDialogOpen = true"
+            @open-settings="settingDialogOpen = true"
         />
 
         <!-- Genre Management Modal -->
@@ -719,6 +918,13 @@ const confirmDeleteDrama = () => {
             :open="genreDialogOpen"
             @update:open="genreDialogOpen = $event"
             :genres="genres"
+        />
+
+        <!-- Setting Management Modal -->
+        <SettingManagementDialog
+            :open="settingDialogOpen"
+            @update:open="settingDialogOpen = $event"
+            :settings="settings"
         />
 
         <!-- Delete Confirmation Dialog -->

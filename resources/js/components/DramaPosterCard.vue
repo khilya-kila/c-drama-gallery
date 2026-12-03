@@ -187,10 +187,11 @@ defineEmits<{
                     “{{ drama.note }}”
                 </p>
                 <div
-                    v-if="showLibraryMeta"
+                    v-if="showLibraryMeta && (drama.setting || drama.platform)"
                     class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground"
                 >
                     <span
+                        v-if="drama.setting"
                         class="inline-flex items-center rounded-full bg-secondary/75 px-2 py-0.5 font-medium text-secondary-foreground"
                     >
                         {{ drama.setting }}

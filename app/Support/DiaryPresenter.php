@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Actor;
 use App\Models\Drama;
+use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
 use App\Models\Ost;
@@ -24,6 +25,19 @@ class DiaryPresenter
             'name' => $genre->name,
             'slug' => $genre->slug,
             'dramasCount' => $genre->dramas_count ?? null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function dramaSetting(DramaSetting $setting, ?int $dramasCount = null): array
+    {
+        return [
+            'id' => $setting->id,
+            'name' => $setting->name,
+            'slug' => $setting->slug,
+            'dramasCount' => $dramasCount,
         ];
     }
 
@@ -99,7 +113,7 @@ class DiaryPresenter
             'synopsis' => $drama->synopsis,
             'year' => $drama->release_year,
             'releaseYear' => $drama->release_year,
-            'setting' => $drama->setting ?: 'Historical',
+            'setting' => $drama->setting,
             'director' => $drama->director,
             'platform' => $drama->platform,
             'episodes' => $drama->total_episodes,

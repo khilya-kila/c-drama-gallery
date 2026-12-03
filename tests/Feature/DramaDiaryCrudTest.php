@@ -1,0 +1,178 @@
+<?php
+
+use App\Models\Actor;
+use App\Models\Drama;
+use App\Models\DramaSetting;
+use App\Models\Genre;
+use App\Models\LibraryEntry;
+use App\Models\Review;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+test('user can create, update, favorite, track progress, view detail, and delete a drama with uploads', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $romance = Genre::create(['name' => 'Romance', 'slug' => 'romance']);
+    $wuxia = Genre::create(['name' => 'Wuxia', 'slug' => 'wuxia']);
+    $actor = Actor::create(['name' => 'Cheng Yi', 'chinese_name' => '成毅']);
+
+    $poster = UploadedFile::fake()->image('poster.jpg', 300, 400);
+    $banner = UploadedFile::fake()->image('banner.jpg', 800, 300);
+
+    $this->post(route('dramas.store'), [
+        'english_title' => 'Mysterious Lotus Casebook',
+        'original_title' => 'Lian Hua Lou',
+        'chinese_title' => '莲花楼',
+        'poster' => $poster,
+        'banner' => $banner,
+        'synopsis' => 'A wandering physician solves martial arts mysteries.',
+        'release_year' => 2023,
+        'setting' => 'Historical',
+        'director' => 'Guo Hu',
+        'platform' => 'iQIYI',
+        'total_episodes' => 40,
+        'status' => 'watching',
+        'watched_episodes' => 10,
+        'is_favorite' => true,
+        'personal_notes' => 'Brilliant mystery chemistry.',
+        'genre_ids' => [$romance->id, $wuxia->id],
+        'cast' => [
+            ['actor_id' => $actor->id, 'character_name' => 'Li Lianhua', 'role_type' => 'lead'],
+        ],
+    ])->assertRedirect();
+
+    $drama = Drama::where('english_title', 'Mysterious Lotus Casebook')->firstOrFail();
+    expect($drama->genres)->toHaveCount(2);
+    expect($drama->actors)->toHaveCount(1);
+    Storage::disk('public')->assertExists($drama->poster_path);
+    Storage::disk('public')->assertExists($drama->banner_path);
+
+    // Detail page renders all data
+    $this->get(route('dramas.show', $drama))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dramas/Show')
+            ->where('drama.title', 'Mysterious Lotus Casebook')
+            ->where('drama.director', 'Guo Hu')
+            ->has('drama.cast', 1)
+            ->has('drama.genres', 2)
+        );
+
+    // Increment progress persists
+    $this->patch(route('library.progress', $drama))->assertRedirect();
+    expect(LibraryEntry::where('drama_id', $drama->id)->first()->watched_episodes)->toBe(11);
+
+    // Update drama
+    $this->put(route('dramas.update', $drama), [
+        'english_title' => 'Mysterious Lotus Casebook',
+        'setting' => 'Historical',
+        'status' => 'completed',
+        'total_episodes' => 40,
+        'is_favorite' => false,
+        'genre_ids' => [$wuxia->id],
+        'cast' => [],
+    ])->assertRedirect();
+
+    $entry = LibraryEntry::where('drama_id', $drama->id)->first();
+    expect($entry->status)->toBe('completed');
+    expect($entry->watched_episodes)->toBe(40);
+    expect($entry->is_favorite)->toBeFalse();
+
+    // Delete drama
+    $this->delete(route('dramas.destroy', $drama))->assertRedirect(route('library.index'));
+    expect(Drama::find($drama->id))->toBeNull();
+});
+
+test('genre CRUD prevents duplicates and warns before deleting genres in use', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('genres.store'), ['name' => 'Xianxia'])->assertRedirect();
+    expect(Genre::where('name', 'Xianxia')->exists())->toBeTrue();
+
+    // Duplicate case-insensitive rejected
+    $this->post(route('genres.store'), ['name' => '  xianxia  '])
+        ->assertSessionHasErrors('name');
+
+    $genre = Genre::where('name', 'Xianxia')->firstOrFail();
+    $drama = Drama::create(['english_title' => 'Test Drama', 'setting' => 'Historical']);
+    $drama->genres()->attach($genre->id);
+
+    // Cannot delete without force when dramas use it
+    $this->delete(route('genres.destroy', $genre))
+        ->assertSessionHasErrors('genre');
+    expect(Genre::find($genre->id))->not->toBeNull();
+
+    // Force delete detaches from dramas and removes genre
+    $this->delete(route('genres.destroy', [$genre, 'force' => 1]))
+        ->assertRedirect();
+    expect(Genre::find($genre->id))->toBeNull();
+    expect($drama->fresh()->genres)->toHaveCount(0);
+});
+
+test('drama setting CRUD prevents duplicates, syncs renames, and clears on force delete', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('drama-settings.store'), ['name' => 'Kolosal'])->assertRedirect();
+    $setting = DramaSetting::where('name', 'Kolosal')->firstOrFail();
+
+    // Duplicate case-insensitive rejected
+    $this->post(route('drama-settings.store'), ['name' => '  kolosal  '])
+        ->assertSessionHasErrors('name');
+
+    $drama = Drama::create(['english_title' => 'Kolosal Saga', 'setting' => 'Kolosal']);
+
+    // Rename syncs existing dramas
+    $this->put(route('drama-settings.update', $setting), ['name' => 'Kolosal Kerajaan'])
+        ->assertRedirect();
+    expect($drama->fresh()->setting)->toBe('Kolosal Kerajaan');
+
+    // Cannot delete without force when dramas use it
+    $this->delete(route('drama-settings.destroy', $setting))
+        ->assertSessionHasErrors('setting');
+    expect(DramaSetting::find($setting->id))->not->toBeNull();
+
+    // Force delete clears setting on affected dramas
+    $this->delete(route('drama-settings.destroy', [$setting, 'force' => 1]))
+        ->assertRedirect();
+    expect(DramaSetting::find($setting->id))->toBeNull();
+    expect($drama->fresh()->setting)->toBeNull();
+});
+
+test('actors and reviews CRUD work and isolate per user', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('actors.store'), [
+        'name' => 'Bai Lu',
+        'chinese_name' => '白鹿',
+        'is_favorite' => true,
+    ])->assertRedirect();
+
+    $actor = Actor::where('name', 'Bai Lu')->firstOrFail();
+    $this->get(route('actors.show', $actor))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('actors/Show'));
+
+    $drama = Drama::create(['english_title' => 'Till the End of the Moon', 'setting' => 'Historical']);
+    LibraryEntry::create(['user_id' => $user->id, 'drama_id' => $drama->id, 'status' => 'completed']);
+
+    $this->post(route('reviews.store'), [
+        'drama_id' => $drama->id,
+        'headline' => 'Crimson eclipse',
+        'content' => 'Memorable visual storytelling.',
+    ])->assertRedirect();
+
+    $review = Review::firstOrFail();
+
+    // Other user cannot edit or delete user's review
+    $this->actingAs($other);
+    $this->delete(route('reviews.destroy', $review))->assertForbidden();
+});

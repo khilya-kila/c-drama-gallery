@@ -40,7 +40,7 @@ defineProps<Props>();
             </Link>
         </div>
 
-        <div class="space-y-4">
+        <div v-if="reviews.length > 0" class="space-y-4">
             <BaseCard
                 v-for="review in reviews"
                 :key="review.id"
@@ -153,5 +153,14 @@ defineProps<Props>();
                 </div>
             </BaseCard>
         </div>
+
+        <BaseCard v-else padding="md" class="text-center">
+            <p class="font-editorial text-xl font-semibold text-foreground">
+                No journal reviews yet ♡
+            </p>
+            <p class="mt-1 text-xs text-muted-foreground">
+                Visit My Reviews to write your first story reflection.
+            </p>
+        </BaseCard>
     </section>
 </template>

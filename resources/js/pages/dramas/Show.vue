@@ -24,6 +24,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
 import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
+import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { index as actorsIndex } from '@/routes/actors';
 import { destroy as destroyDrama, show as showDrama } from '@/routes/dramas';
@@ -40,6 +41,7 @@ import type {
     ActorItem,
     DramaPreviewItem,
     DramaReviewPreview,
+    DramaSettingItem,
     DramaStatus,
     GenreItem,
     OstItem,
@@ -54,6 +56,7 @@ const props = defineProps<{
     quotes: QuoteItem[];
     osts: OstItem[];
     genres: GenreItem[];
+    settings: DramaSettingItem[];
     actors: ActorItem[];
 }>();
 
@@ -68,6 +71,7 @@ defineOptions({
 
 const editOpen = ref(false);
 const genreDialogOpen = ref(false);
+const settingDialogOpen = ref(false);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const updatingStatus = ref(false);
@@ -243,6 +247,7 @@ const confirmDelete = () => {
                         <div class="flex flex-wrap items-center gap-2">
                             <StatusBadge :status="drama.status" overlay />
                             <span
+                                v-if="drama.setting"
                                 class="rounded-full border border-white/20 bg-white/12 px-3 py-0.5 text-xs font-medium text-[#FCE5EC]"
                             >
                                 {{ drama.setting }}
@@ -655,7 +660,10 @@ const confirmDelete = () => {
                                 <StatusBadge :status="drama.status" size="sm" />
                             </dd>
                         </div>
-                        <div class="flex justify-between gap-3">
+                        <div
+                            v-if="drama.setting"
+                            class="flex justify-between gap-3"
+                        >
                             <dt class="text-muted-foreground">Setting</dt>
                             <dd class="font-medium text-foreground">
                                 {{ drama.setting }}
@@ -802,8 +810,10 @@ const confirmDelete = () => {
             @update:open="editOpen = $event"
             :drama="drama"
             :genres="genres"
+            :settings="settings"
             :actors="actors"
             @open-genres="genreDialogOpen = true"
+            @open-settings="settingDialogOpen = true"
         />
 
         <!-- Genre Management Modal -->
@@ -811,6 +821,13 @@ const confirmDelete = () => {
             :open="genreDialogOpen"
             @update:open="genreDialogOpen = $event"
             :genres="genres"
+        />
+
+        <!-- Setting Management Modal -->
+        <SettingManagementDialog
+            :open="settingDialogOpen"
+            @update:open="settingDialogOpen = $event"
+            :settings="settings"
         />
 
         <!-- Delete Confirmation -->
