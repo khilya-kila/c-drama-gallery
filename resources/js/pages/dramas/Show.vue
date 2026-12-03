@@ -24,6 +24,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
 import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
+import PlatformManagementDialog from '@/components/library/PlatformManagementDialog.vue';
 import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { index as actorsIndex } from '@/routes/actors';
@@ -45,6 +46,7 @@ import type {
     DramaStatus,
     GenreItem,
     OstItem,
+    PlatformItem,
     QuoteItem,
     ScrapbookItem,
 } from '@/types';
@@ -57,6 +59,7 @@ const props = defineProps<{
     osts: OstItem[];
     genres: GenreItem[];
     settings: DramaSettingItem[];
+    platforms: PlatformItem[];
     actors: ActorItem[];
 }>();
 
@@ -72,6 +75,7 @@ defineOptions({
 const editOpen = ref(false);
 const genreDialogOpen = ref(false);
 const settingDialogOpen = ref(false);
+const platformDialogOpen = ref(false);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const updatingStatus = ref(false);
@@ -811,9 +815,11 @@ const confirmDelete = () => {
             :drama="drama"
             :genres="genres"
             :settings="settings"
+            :platforms="platforms"
             :actors="actors"
             @open-genres="genreDialogOpen = true"
             @open-settings="settingDialogOpen = true"
+            @open-platforms="platformDialogOpen = true"
         />
 
         <!-- Genre Management Modal -->
@@ -828,6 +834,13 @@ const confirmDelete = () => {
             :open="settingDialogOpen"
             @update:open="settingDialogOpen = $event"
             :settings="settings"
+        />
+
+        <!-- Platform Management Modal -->
+        <PlatformManagementDialog
+            :open="platformDialogOpen"
+            @update:open="platformDialogOpen = $event"
+            :platforms="platforms"
         />
 
         <!-- Delete Confirmation -->

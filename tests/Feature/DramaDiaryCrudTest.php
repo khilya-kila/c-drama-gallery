@@ -5,6 +5,7 @@ use App\Models\Drama;
 use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
+use App\Models\Platform;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -143,6 +144,48 @@ test('drama setting CRUD prevents duplicates, syncs renames, and clears on force
         ->assertRedirect();
     expect(DramaSetting::find($setting->id))->toBeNull();
     expect($drama->fresh()->setting)->toBeNull();
+});
+
+test('platform CRUD prevents duplicates, syncs renames, exposes library props, and clears on force delete', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('platforms.store'), ['name' => 'Bilibili'])->assertRedirect();
+    $platform = Platform::where('name', 'Bilibili')->firstOrFail();
+
+    // Duplicate case-insensitive rejected
+    $this->post(route('platforms.store'), ['name' => '  bilibili  '])
+        ->assertSessionHasErrors('name');
+
+    $drama = Drama::create(['english_title' => 'Heaven Official Blessing', 'platform' => 'Bilibili']);
+    LibraryEntry::create(['user_id' => $user->id, 'drama_id' => $drama->id, 'status' => 'watching']);
+
+    // Library exposes managed platforms and includes newly created platform in filter options
+    $this->get(route('library.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Library')
+            ->has('platforms', 1)
+            ->where('platforms.0.name', 'Bilibili')
+            ->where('platforms.0.dramasCount', 1)
+            ->where('availablePlatforms.0', 'Bilibili')
+        );
+
+    // Rename syncs existing dramas
+    $this->put(route('platforms.update', $platform), ['name' => 'Bilibili Comics'])
+        ->assertRedirect();
+    expect($drama->fresh()->platform)->toBe('Bilibili Comics');
+
+    // Cannot delete without force when dramas use it
+    $this->delete(route('platforms.destroy', $platform))
+        ->assertSessionHasErrors('platform');
+    expect(Platform::find($platform->id))->not->toBeNull();
+
+    // Force delete clears platform on affected dramas
+    $this->delete(route('platforms.destroy', [$platform, 'force' => 1]))
+        ->assertRedirect();
+    expect(Platform::find($platform->id))->toBeNull();
+    expect($drama->fresh()->platform)->toBeNull();
 });
 
 test('actors and reviews CRUD work and isolate per user', function () {

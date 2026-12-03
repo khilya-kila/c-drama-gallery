@@ -7,6 +7,7 @@ import {
     Plus,
     Sparkles,
     Trash2,
+    Tv,
     UserPlus,
     X,
 } from '@lucide/vue';
@@ -31,6 +32,7 @@ import type {
     DramaSettingItem,
     DramaStatus,
     GenreItem,
+    PlatformItem,
 } from '@/types';
 
 type CastFormRow = {
@@ -44,6 +46,7 @@ type Props = {
     drama?: DramaPreviewItem | null;
     genres: GenreItem[];
     settings: DramaSettingItem[];
+    platforms: PlatformItem[];
     actors: ActorItem[];
 };
 
@@ -55,18 +58,10 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
     openGenres: [];
     openSettings: [];
+    openPlatforms: [];
 }>();
 
 const isEditing = computed(() => props.drama !== null);
-
-const commonPlatforms = [
-    'WeTV',
-    'Youku',
-    'iQIYI',
-    'Mango TV',
-    'Viki',
-    'Netflix',
-];
 
 const form = reactive({
     english_title: '',
@@ -544,23 +539,43 @@ const submit = () => {
                     </div>
 
                     <div class="space-y-1.5">
-                        <label class="text-xs font-medium text-foreground">
-                            Platform
-                        </label>
-                        <input
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="text-xs font-medium text-foreground">
+                                Platform
+                            </label>
+                            <button
+                                type="button"
+                                @click="emit('openPlatforms')"
+                                class="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            >
+                                <Tv class="size-3" />
+                                <span>Manage</span>
+                            </button>
+                        </div>
+                        <select
                             v-model="form.platform"
-                            type="text"
-                            list="cdrama-platforms"
-                            placeholder="e.g. WeTV, Youku"
-                            class="h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3.5 text-sm text-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
-                        />
-                        <datalist id="cdrama-platforms">
+                            class="h-10 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm text-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                        >
+                            <option value="">Unspecified</option>
                             <option
-                                v-for="p in commonPlatforms"
-                                :key="p"
-                                :value="p"
-                            />
-                        </datalist>
+                                v-for="platformItem in platforms"
+                                :key="platformItem.id"
+                                :value="platformItem.name"
+                            >
+                                {{ platformItem.name }}
+                            </option>
+                            <option
+                                v-if="
+                                    form.platform &&
+                                    !platforms.some(
+                                        (p) => p.name === form.platform,
+                                    )
+                                "
+                                :value="form.platform"
+                            >
+                                {{ form.platform }}
+                            </option>
+                        </select>
                         <InputError :message="errors.platform" />
                     </div>
 

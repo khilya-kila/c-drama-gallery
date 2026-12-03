@@ -10,6 +10,7 @@ use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
 use App\Models\Ost;
+use App\Models\Platform;
 use App\Models\Quote;
 use App\Models\Review;
 use App\Models\ScrapbookEntry;
@@ -83,6 +84,12 @@ class DramaController extends Controller
             ->map(fn (DramaSetting $setting) => DiaryPresenter::dramaSetting($setting))
             ->values();
 
+        $platforms = Platform::query()
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Platform $platform) => DiaryPresenter::platform($platform))
+            ->values();
+
         $actors = Actor::query()
             ->orderBy('name')
             ->get()
@@ -97,6 +104,7 @@ class DramaController extends Controller
             'osts' => $osts,
             'genres' => $genres,
             'settings' => $settings,
+            'platforms' => $platforms,
             'actors' => $actors,
         ]);
     }

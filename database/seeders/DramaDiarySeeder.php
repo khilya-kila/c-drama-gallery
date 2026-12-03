@@ -21,6 +21,7 @@ class DramaDiarySeeder extends Seeder
         $this->call([
             GenreSeeder::class,
             DramaSettingSeeder::class,
+            PlatformSeeder::class,
         ]);
 
         $genres = Genre::all()->keyBy(fn (Genre $genre) => Str::lower($genre->name));

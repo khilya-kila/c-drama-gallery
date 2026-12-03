@@ -28,6 +28,7 @@ import GenreBadge from '@/components/GenreBadge.vue';
 import DramaCompactCard from '@/components/library/DramaCompactCard.vue';
 import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
 import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
+import PlatformManagementDialog from '@/components/library/PlatformManagementDialog.vue';
 import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
 import {
     Select,
@@ -52,6 +53,7 @@ import type {
     DramaPreviewItem,
     DramaSettingItem,
     GenreItem,
+    PlatformItem,
 } from '@/types';
 
 defineOptions({
@@ -80,6 +82,7 @@ const props = defineProps<{
     dramas: DramaPreviewItem[];
     genres: GenreItem[];
     settings: DramaSettingItem[];
+    platforms: PlatformItem[];
     actors: ActorItem[];
     filters: ServerLibraryFilters;
     totalLibraryCount: number;
@@ -108,6 +111,7 @@ const dramaFormOpen = ref(false);
 const editingDrama = ref<DramaPreviewItem | null>(null);
 const genreDialogOpen = ref(false);
 const settingDialogOpen = ref(false);
+const platformDialogOpen = ref(false);
 const deleteTarget = ref<DramaPreviewItem | null>(null);
 const deleting = ref(false);
 
@@ -455,69 +459,85 @@ const confirmDeleteDrama = () => {
             </div>
 
             <div
-                class="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end"
+                class="flex shrink-0 flex-col items-start gap-2.5 lg:items-end"
             >
-                <BaseButton
-                    variant="secondary"
-                    size="sm"
-                    @click="genreDialogOpen = true"
-                >
-                    <Sparkles class="size-3.5 text-primary" />
-                    <span>Manage Genres</span>
-                </BaseButton>
-
-                <BaseButton
-                    variant="secondary"
-                    size="sm"
-                    @click="settingDialogOpen = true"
-                >
-                    <Compass class="size-3.5 text-primary" />
-                    <span>Manage Settings</span>
-                </BaseButton>
-
-                <BaseButton
-                    variant="primary"
-                    size="sm"
-                    @click="openCreateDrama"
-                >
-                    <Plus class="size-3.5" />
-                    <span>Add Drama</span>
-                </BaseButton>
-
-                <!-- View Mode Switcher (Grid & Compact) -->
-                <div
-                    class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-border/80 bg-muted/70 p-1"
-                    role="group"
-                    aria-label="Library view mode"
-                >
-                    <button
-                        type="button"
-                        @click="viewMode = 'grid'"
-                        :aria-pressed="viewMode === 'grid'"
-                        :class="[
-                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                            viewMode === 'grid'
-                                ? 'bg-primary text-primary-foreground shadow-xs'
-                                : 'text-muted-foreground hover:text-foreground',
-                        ]"
+                <!-- Primary Action & View Mode Switcher -->
+                <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                    <BaseButton
+                        variant="primary"
+                        size="sm"
+                        class="h-9 px-4"
+                        @click="openCreateDrama"
                     >
-                        <LayoutGrid class="size-3.5" />
-                        <span>Grid</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="viewMode = 'compact'"
-                        :aria-pressed="viewMode === 'compact'"
-                        :class="[
-                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                            viewMode === 'compact'
-                                ? 'bg-primary text-primary-foreground shadow-xs'
-                                : 'text-muted-foreground hover:text-foreground',
-                        ]"
+                        <Plus class="size-3.5" />
+                        <span>Add Drama</span>
+                    </BaseButton>
+
+                    <!-- View Mode Switcher (Grid & Compact) -->
+                    <div
+                        class="inline-flex h-9 w-fit shrink-0 items-center gap-1 rounded-full border border-border/80 bg-muted/70 p-1"
+                        role="group"
+                        aria-label="Library view mode"
                     >
-                        <List class="size-3.5" />
-                        <span>Compact</span>
-                    </button>
+                        <button
+                            type="button"
+                            @click="viewMode = 'grid'"
+                            :aria-pressed="viewMode === 'grid'"
+                            :class="[
+                                'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all',
+                                viewMode === 'grid'
+                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            <LayoutGrid class="size-3.5" />
+                            <span>Grid</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="viewMode = 'compact'"
+                            :aria-pressed="viewMode === 'compact'"
+                            :class="[
+                                'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition-all',
+                                viewMode === 'compact'
+                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            <List class="size-3.5" />
+                            <span>Compact</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Taxonomy Management Actions -->
+                <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        @click="genreDialogOpen = true"
+                    >
+                        <Sparkles class="size-3.5 text-primary" />
+                        <span>Manage Genres</span>
+                    </BaseButton>
+
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        @click="settingDialogOpen = true"
+                    >
+                        <Compass class="size-3.5 text-primary" />
+                        <span>Manage Settings</span>
+                    </BaseButton>
+
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        @click="platformDialogOpen = true"
+                    >
+                        <Tv class="size-3.5 text-primary" />
+                        <span>Manage Platforms</span>
+                    </BaseButton>
                 </div>
             </div>
         </header>
@@ -908,9 +928,11 @@ const confirmDeleteDrama = () => {
             :drama="editingDrama"
             :genres="genres"
             :settings="settings"
+            :platforms="platforms"
             :actors="actors"
             @open-genres="genreDialogOpen = true"
             @open-settings="settingDialogOpen = true"
+            @open-platforms="platformDialogOpen = true"
         />
 
         <!-- Genre Management Modal -->
@@ -925,6 +947,13 @@ const confirmDeleteDrama = () => {
             :open="settingDialogOpen"
             @update:open="settingDialogOpen = $event"
             :settings="settings"
+        />
+
+        <!-- Platform Management Modal -->
+        <PlatformManagementDialog
+            :open="platformDialogOpen"
+            @update:open="platformDialogOpen = $event"
+            :platforms="platforms"
         />
 
         <!-- Delete Confirmation Dialog -->

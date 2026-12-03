@@ -9,6 +9,13 @@ export type DramaSettingItem = {
     dramasCount?: number | null;
 };
 
+export type PlatformItem = {
+    id: number;
+    name: string;
+    slug: string;
+    dramasCount?: number | null;
+};
+
 export type DramaGenre =
     | 'Romance'
     | 'Historical'

@@ -8,6 +8,7 @@ use App\Models\Drama;
 use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
+use App\Models\Platform;
 use App\Support\DiaryPresenter;
 use App\Support\DramaLibraryQuery;
 use Illuminate\Http\RedirectResponse;
@@ -37,9 +38,27 @@ class LibraryController extends Controller
             'plan_to_watch' => $allUserEntries->where('status', 'plan_to_watch')->count(),
         ];
 
-        $availablePlatforms = $allUserEntries
+        $platformCounts = $allUserEntries
             ->pluck('drama.platform')
             ->filter(fn (?string $platform) => $platform !== null && trim($platform) !== '')
+            ->countBy(fn (string $name) => mb_strtolower($name));
+
+        $platforms = Platform::query()
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Platform $platform) => DiaryPresenter::platform(
+                $platform,
+                (int) ($platformCounts[mb_strtolower($platform->name)] ?? 0),
+            ))
+            ->values();
+
+        $availablePlatforms = $platforms
+            ->pluck('name')
+            ->merge(
+                $allUserEntries
+                    ->pluck('drama.platform')
+                    ->filter(fn (?string $platform) => $platform !== null && trim($platform) !== ''),
+            )
             ->unique(fn (string $platform) => mb_strtolower($platform))
             ->sort()
             ->values();
@@ -88,6 +107,7 @@ class LibraryController extends Controller
             'dramas' => $dramas,
             'genres' => $genres,
             'settings' => $settings,
+            'platforms' => $platforms,
             'actors' => $actors,
             'filters' => $filters,
             'totalLibraryCount' => $allUserEntries->count(),

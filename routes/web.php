@@ -8,6 +8,7 @@ use App\Http\Controllers\DramaSettingController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\OstController;
+use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\QuotesOstController;
 use App\Http\Controllers\ReviewController;
@@ -39,6 +40,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('drama-settings', [DramaSettingController::class, 'store'])->name('drama-settings.store');
     Route::put('drama-settings/{dramaSetting}', [DramaSettingController::class, 'update'])->name('drama-settings.update');
     Route::delete('drama-settings/{dramaSetting}', [DramaSettingController::class, 'destroy'])->name('drama-settings.destroy');
+
+    Route::post('platforms', [PlatformController::class, 'store'])->name('platforms.store');
+    Route::put('platforms/{platform}', [PlatformController::class, 'update'])->name('platforms.update');
+    Route::delete('platforms/{platform}', [PlatformController::class, 'destroy'])->name('platforms.destroy');
 
     Route::get('actors', [ActorController::class, 'index'])->name('actors.index');
     Route::post('actors', [ActorController::class, 'store'])->name('actors.store');

@@ -8,6 +8,7 @@ use App\Models\DramaSetting;
 use App\Models\Genre;
 use App\Models\LibraryEntry;
 use App\Models\Ost;
+use App\Models\Platform;
 use App\Models\Quote;
 use App\Models\Review;
 use App\Models\ScrapbookEntry;
@@ -37,6 +38,19 @@ class DiaryPresenter
             'id' => $setting->id,
             'name' => $setting->name,
             'slug' => $setting->slug,
+            'dramasCount' => $dramasCount,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function platform(Platform $platform, ?int $dramasCount = null): array
+    {
+        return [
+            'id' => $platform->id,
+            'name' => $platform->name,
+            'slug' => $platform->slug,
             'dramasCount' => $dramasCount,
         ];
     }
