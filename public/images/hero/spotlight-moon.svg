@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1200" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2D0F1E"/>
+      <stop offset="50%" stop-color="#5B1F37"/>
+      <stop offset="100%" stop-color="#170911"/>
+    </linearGradient>
+    <radialGradient id="eclipse" cx="68%" cy="42%" r="36%">
+      <stop offset="0%" stop-color="#FFE0BF" stop-opacity="0.92"/>
+      <stop offset="48%" stop-color="#E27D97" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#2D0F1E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="460" fill="url(#sky)"/>
+  <circle cx="815" cy="195" r="240" fill="url(#eclipse)"/>
+  <circle cx="815" cy="195" r="78" stroke="#F8C89E" stroke-width="3.5" stroke-opacity="0.85"/>
+  <circle cx="826" cy="190" r="70" fill="#230B17"/>
+  <!-- Imperial palace eaves silhouette -->
+  <path d="M520 355 Q815 290 1110 355 L1080 375 Q815 320 550 375 Z" fill="#170710"/>
+  <path d="M590 370 L1040 370 L1075 460 L555 460 Z" fill="#11050B"/>
+  <!-- Floating embers -->
+  <g fill="#F8CAA6" fill-opacity="0.72">
+    <circle cx="640" cy="240" r="2.8"/><circle cx="715" cy="295" r="2.2"/>
+    <circle cx="910" cy="260" r="3"/><circle cx="980" cy="215" r="2"/>
+    <circle cx="520" cy="190" r="2.4"/><circle cx="1065" cy="150" r="2.2"/>
+  </g>
+</svg>

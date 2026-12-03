@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1200" y2="460" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22121D"/>
+      <stop offset="45%" stop-color="#482439"/>
+      <stop offset="100%" stop-color="#19101A"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="62%" cy="38%" r="36%">
+      <stop offset="0%" stop-color="#FFF2F6" stop-opacity="0.88"/>
+      <stop offset="42%" stop-color="#E79FB5" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#482439" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lantern" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD9A8" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#E8849C" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#482439" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="460" fill="url(#sky)"/>
+  <circle cx="745" cy="175" r="270" fill="url(#moon)"/>
+  <circle cx="745" cy="170" r="66" fill="#FDF2F5" fill-opacity="0.82"/>
+  <!-- Layered misty mountains -->
+  <path d="M0 320 C160 250 320 295 480 240 C640 185 820 255 980 215 C1090 190 1150 210 1200 200 L1200 460 L0 460 Z" fill="#2A1525" fill-opacity="0.72"/>
+  <path d="M0 370 C190 320 390 355 590 310 C790 265 980 330 1200 295 L1200 460 L0 460 Z" fill="#1B0D18" fill-opacity="0.92"/>
+  <!-- Cherry blossom branches -->
+  <path d="M0 84 C140 112 240 94 350 42" stroke="#180B14" stroke-width="8" stroke-linecap="round"/>
+  <path d="M1200 72 C1060 98 955 78 860 32" stroke="#180B14" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#F4C2D2" fill-opacity="0.78">
+    <circle cx="95" cy="82" r="14"/><circle cx="168" cy="94" r="18"/><circle cx="242" cy="76" r="13"/>
+    <circle cx="305" cy="54" r="11"/><circle cx="1095" cy="76" r="16"/><circle cx="1012" cy="68" r="14"/>
+    <circle cx="935" cy="52" r="12"/><circle cx="888" cy="36" r="9"/>
+  </g>
+  <!-- Glowing lanterns on right -->
+  <circle cx="1028" cy="198" r="56" fill="url(#lantern)"/>
+  <rect x="1014" y="180" width="28" height="36" rx="8" fill="#FFDFA8"/>
+  <circle cx="922" cy="242" r="38" fill="url(#lantern)"/>
+  <rect x="912" y="230" width="20" height="26" rx="6" fill="#F9B8C8"/>
+  <!-- Drifting blossom petals -->
+  <g fill="#FAD5E2" fill-opacity="0.65">
+    <ellipse cx="430" cy="112" rx="6" ry="3" transform="rotate(22 430 112)"/>
+    <ellipse cx="560" cy="148" rx="5" ry="2.5" transform="rotate(-18 560 148)"/>
+    <ellipse cx="670" cy="96" rx="7" ry="3.2" transform="rotate(35 670 96)"/>
+    <ellipse cx="835" cy="176" rx="5" ry="2.5" transform="rotate(-25 835 176)"/>
+  </g>
+</svg>

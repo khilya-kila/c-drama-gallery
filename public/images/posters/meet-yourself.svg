@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9A89B"/>
+      <stop offset="45%" stop-color="#8FA69A"/>
+      <stop offset="100%" stop-color="#293E3B"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="62%" cy="24%" r="36%">
+      <stop offset="0%" stop-color="#FFF5DE" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#F6CCA6" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#D9A89B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="222" cy="112" r="130" fill="url(#sun)"/>
+  <circle cx="222" cy="112" r="32" fill="#FFF7E6" fill-opacity="0.9"/>
+  <!-- Terraced Yunnan hills -->
+  <path d="M0 264 C78 238 158 245 235 220 C290 202 325 215 360 205 L360 480 L0 480 Z" fill="#4E6E66" fill-opacity="0.72"/>
+  <path d="M0 315 C95 288 188 308 265 280 C310 264 338 276 360 270 L360 480 L0 480 Z" fill="#324F4A"/>
+  <!-- Courtyard tiled roof -->
+  <path d="M18 360 L195 318 L280 356 L18 380 Z" fill="#213330"/>
+  <path d="M360 164 C308 175 278 192 248 212" stroke="#392B2B" stroke-width="3.5" stroke-linecap="round"/>
+  <g fill="#FFF4EC" fill-opacity="0.92">
+    <circle cx="272" cy="195" r="7"/><circle cx="305" cy="182" r="8"/>
+    <circle cx="332" cy="171" r="6"/><circle cx="250" cy="212" r="6"/>
+  </g>
+</svg>

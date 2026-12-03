@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5B2D26"/>
+      <stop offset="48%" stop-color="#9A533E"/>
+      <stop offset="100%" stop-color="#221215"/>
+    </linearGradient>
+    <radialGradient id="dusk" cx="44%" cy="34%" r="40%">
+      <stop offset="0%" stop-color="#FFD49A" stop-opacity="0.88"/>
+      <stop offset="60%" stop-color="#D47451" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#5B2D26" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="156" cy="158" r="140" fill="url(#dusk)"/>
+  <circle cx="156" cy="158" r="36" fill="#FFE6B8" fill-opacity="0.9"/>
+  <!-- Mountain pass -->
+  <path d="M0 278 L112 232 L195 272 L288 218 L360 258 L360 480 L0 480 Z" fill="#3B1B1B" fill-opacity="0.86"/>
+  <path d="M0 338 Q180 302 360 338 L360 480 L0 480 Z" fill="#211013"/>
+  <!-- Autumn maple leaves drifting -->
+  <g fill="#F0945E" fill-opacity="0.82">
+    <ellipse cx="92" cy="128" rx="6" ry="3" transform="rotate(-24 92 128)"/>
+    <ellipse cx="256" cy="144" rx="7" ry="3.5" transform="rotate(32 256 144)"/>
+    <ellipse cx="294" cy="196" rx="5" ry="2.5" transform="rotate(-18 294 196)"/>
+    <ellipse cx="70" cy="214" rx="6" ry="3" transform="rotate(40 70 214)"/>
+    <ellipse cx="204" cy="112" rx="5" ry="2.5" transform="rotate(15 204 112)"/>
+  </g>
+</svg>

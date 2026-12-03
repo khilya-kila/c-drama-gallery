@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#321622"/>
+      <stop offset="55%" stop-color="#582334"/>
+      <stop offset="100%" stop-color="#1E0E15"/>
+    </linearGradient>
+    <radialGradient id="snowGlow" cx="50%" cy="40%" r="42%">
+      <stop offset="0%" stop-color="#FDE9EF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#321622" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="180" cy="180" r="160" fill="url(#snowGlow)"/>
+  <!-- Crimson palace pillars -->
+  <rect x="34" y="90" width="24" height="390" fill="#7D293B" fill-opacity="0.72"/>
+  <rect x="302" y="90" width="24" height="390" fill="#7D293B" fill-opacity="0.72"/>
+  <!-- Palace roof silhouette -->
+  <path d="M12 104 Q180 62 348 104 L334 124 Q180 88 26 124 Z" fill="#1F0C14"/>
+  <!-- Winter plum blossom branch -->
+  <path d="M0 245 C82 222 142 204 228 172" stroke="#1E0C12" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#F6C4D2" fill-opacity="0.92">
+    <circle cx="88" cy="218" r="8"/><circle cx="144" cy="202" r="9"/>
+    <circle cx="192" cy="186" r="10"/><circle cx="228" cy="172" r="7"/>
+    <circle cx="164" cy="182" r="6"/>
+  </g>
+  <!-- Snowy courtyard ground -->
+  <path d="M0 370 Q180 352 360 370 L360 480 L0 480 Z" fill="#EAE0E5" fill-opacity="0.22"/>
+</svg>
