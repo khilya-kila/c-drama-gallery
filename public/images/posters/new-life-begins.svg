@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D78E8B"/>
+      <stop offset="52%" stop-color="#9E565E"/>
+      <stop offset="100%" stop-color="#3C1E28"/>
+    </linearGradient>
+    <radialGradient id="lantern" cx="46%" cy="30%" r="44%">
+      <stop offset="0%" stop-color="#FFF2D6" stop-opacity="0.95"/>
+      <stop offset="48%" stop-color="#F7BA99" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#D78E8B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="168" cy="146" r="142" fill="url(#lantern)"/>
+  <!-- Courtyard arch & tiled eaves -->
+  <path d="M0 296 Q180 250 360 296 L360 480 L0 480 Z" fill="#4E252D" fill-opacity="0.72"/>
+  <path d="M0 338 Q180 302 360 338 L360 480 L0 480 Z" fill="#2E141B"/>
+  <!-- Blossom branch -->
+  <path d="M0 132 C76 144 134 128 192 98" stroke="#422127" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#FFF2F5" fill-opacity="0.9">
+    <circle cx="88" cy="134" r="9"/><circle cx="128" cy="122" r="11"/>
+    <circle cx="162" cy="108" r="8"/><circle cx="192" cy="98" r="7"/>
+  </g>
+  <!-- Warm lantern -->
+  <line x1="258" y1="0" x2="258" y2="146" stroke="#3B1A22" stroke-width="2"/>
+  <rect x="240" y="146" width="36" height="48" rx="14" fill="#FFE6BA"/>
+</svg>

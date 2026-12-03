@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1C7B2"/>
+      <stop offset="50%" stop-color="#D4959C"/>
+      <stop offset="100%" stop-color="#583E59"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="35%" cy="28%" r="44%">
+      <stop offset="0%" stop-color="#FFF7E3" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#FAD4BC" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#F1C7B2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="126" cy="134" r="142" fill="url(#sun)"/>
+  <!-- Soft coastal hills -->
+  <path d="M0 305 C85 278 165 292 246 274 C302 262 332 276 360 268 L360 480 L0 480 Z" fill="#6E5570" fill-opacity="0.65"/>
+  <path d="M0 352 L360 330 L360 480 L0 480 Z" fill="#3D2C42"/>
+  <!-- Kite / paper gliders in warm breeze -->
+  <path d="M210 142 L268 122 L236 168 L228 150 Z" fill="#FFF8F4" fill-opacity="0.94"/>
+  <path d="M132 198 L174 184 L150 218 Z" fill="#FFEAF0" fill-opacity="0.8"/>
+</svg>

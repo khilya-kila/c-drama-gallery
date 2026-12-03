@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Film, Heart } from '@lucide/vue';
+import { Film, Heart, Tv } from '@lucide/vue';
 import BaseCard from '@/components/BaseCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -7,9 +7,12 @@ import type { DramaPreviewItem } from '@/types';
 
 type Props = {
     drama: DramaPreviewItem;
+    showLibraryMeta?: boolean;
 };
 
-defineProps<Props>();
+withDefaults(defineProps<Props>(), {
+    showLibraryMeta: false,
+});
 
 defineEmits<{
     toggleFavorite: [id: number];
@@ -30,22 +33,30 @@ defineEmits<{
                 backgroundImage: `linear-gradient(155deg, ${drama.posterPalette.from} 0%, ${drama.posterPalette.via} 55%, ${drama.posterPalette.to} 100%)`,
             }"
         >
-            <!-- Atmospheric editorial poster artwork -->
+            <!-- Distinct illustrated poster artwork -->
+            <img
+                v-if="drama.posterUrl"
+                :src="drama.posterUrl"
+                :alt="drama.posterAlt ?? `${drama.title} poster`"
+                class="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                loading="lazy"
+            />
+            <!-- Atmospheric editorial poster glow & scrim -->
             <div
-                class="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full opacity-35 blur-2xl transition-transform duration-500 group-hover:scale-125"
+                class="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full opacity-30 blur-2xl transition-transform duration-500 group-hover:scale-125"
                 :style="{ backgroundColor: drama.posterPalette.accent }"
             />
             <div
-                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#190E15]/95 via-[#190E15]/30 to-transparent"
+                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#160B12]/95 via-[#160B12]/35 to-black/15"
             />
 
             <!-- Subtle decorative Chinese drama title watermark -->
             <div
                 v-if="drama.chineseTitle"
-                class="pointer-events-none absolute inset-x-4 top-1/3 flex justify-center text-center"
+                class="pointer-events-none absolute inset-x-4 top-[30%] flex justify-center text-center"
             >
                 <span
-                    class="font-editorial text-2xl tracking-[0.25em] text-white/20 select-none"
+                    class="font-editorial text-2xl tracking-[0.25em] text-white/25 drop-shadow-xs select-none"
                 >
                     {{ drama.chineseTitle }}
                 </span>
@@ -81,7 +92,9 @@ defineEmits<{
             <div class="absolute inset-x-0 bottom-0 space-y-2 p-4 text-white">
                 <div class="flex flex-wrap gap-1.5">
                     <GenreBadge
-                        v-for="genre in drama.genres.slice(0, 2)"
+                        v-for="genre in showLibraryMeta
+                            ? drama.genres
+                            : drama.genres.slice(0, 2)"
                         :key="genre"
                         :genre="genre"
                         size="sm"
@@ -94,6 +107,12 @@ defineEmits<{
                     >
                         {{ drama.title }}
                     </h3>
+                    <p
+                        v-if="drama.chineseTitle"
+                        class="mt-0.5 truncate text-xs font-medium tracking-wide text-[#F6D6DF]/90"
+                    >
+                        {{ drama.chineseTitle }}
+                    </p>
                     <p
                         class="mt-1 flex items-center gap-1.5 text-xs text-[#EEDBE0]/85"
                     >
@@ -116,19 +135,52 @@ defineEmits<{
                             </template>
                         </span>
                     </p>
+                    <div
+                        v-if="
+                            drama.status === 'watching' &&
+                            drama.watchedEpisodes !== undefined &&
+                            drama.episodes > 0
+                        "
+                        class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/20"
+                    >
+                        <div
+                            class="h-full rounded-full bg-[#F4B8C9] transition-all duration-300"
+                            :style="{
+                                width: `${Math.min(100, Math.round((drama.watchedEpisodes / drama.episodes) * 100))}%`,
+                            }"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
 
         <div
-            v-if="drama.note"
-            class="flex flex-1 items-center border-t border-border/60 bg-card px-4 py-3"
+            v-if="drama.note || showLibraryMeta"
+            class="flex flex-1 flex-col justify-between gap-2 border-t border-border/60 bg-card px-4 py-3"
         >
             <p
+                v-if="drama.note"
                 class="line-clamp-2 text-xs leading-relaxed text-muted-foreground italic"
             >
                 “{{ drama.note }}”
             </p>
+            <div
+                v-if="showLibraryMeta"
+                class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground"
+            >
+                <span
+                    class="inline-flex items-center rounded-full bg-secondary/75 px-2 py-0.5 font-medium text-secondary-foreground"
+                >
+                    {{ drama.setting }}
+                </span>
+                <span
+                    v-if="drama.platform"
+                    class="inline-flex items-center gap-1 font-medium text-foreground/80"
+                >
+                    <Tv class="size-3 text-primary" />
+                    <span>{{ drama.platform }}</span>
+                </span>
+            </div>
         </div>
     </BaseCard>
 </template>

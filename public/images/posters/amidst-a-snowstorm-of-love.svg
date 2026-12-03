@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="360" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2C42"/>
+      <stop offset="52%" stop-color="#354A68"/>
+      <stop offset="100%" stop-color="#141C2B"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="68%" cy="34%" r="42%">
+      <stop offset="0%" stop-color="#FFE6C9" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#E5A998" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#1E2C42" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <circle cx="244" cy="162" r="145" fill="url(#lamp)"/>
+  <circle cx="244" cy="162" r="20" fill="#FFF3E0" fill-opacity="0.92"/>
+  <path d="M244 182 L244 480" stroke="#111723" stroke-width="5"/>
+  <!-- Snowy rooftops -->
+  <path d="M0 320 L82 284 L166 322 L252 292 L360 326 L360 480 L0 480 Z" fill="#172032"/>
+  <path d="M0 320 L82 284 L166 322 L252 292 L360 326" stroke="#EAF2FF" stroke-opacity="0.7" stroke-width="4"/>
+  <!-- Falling snow -->
+  <g fill="#F8FBFF" fill-opacity="0.75">
+    <circle cx="52" cy="74" r="2.2"/><circle cx="118" cy="128" r="1.6"/>
+    <circle cx="178" cy="64" r="2"/><circle cx="295" cy="96" r="1.8"/>
+    <circle cx="76" cy="204" r="2.5"/><circle cx="152" cy="242" r="1.5"/>
+    <circle cx="212" cy="212" r="2.2"/><circle cx="312" cy="244" r="1.7"/>
+    <circle cx="44" cy="272" r="1.5"/><circle cx="276" cy="296" r="2"/>
+  </g>
+</svg>
