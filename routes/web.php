@@ -1,17 +1,67 @@
 <?php
 
+use App\Http\Controllers\ActorController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DramaController;
+use App\Http\Controllers\GenreController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\OstController;
+use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\QuotesOstController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ScrapbookController;
+use App\Http\Controllers\StatisticsController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
-    Route::inertia('library', 'Library')->name('library.index');
-    Route::inertia('actors', 'Actors')->name('actors.index');
-    Route::inertia('reviews', 'Reviews')->name('reviews.index');
-    Route::inertia('scrapbook', 'Scrapbook')->name('scrapbook.index');
-    Route::inertia('quotes-ost', 'QuotesOst')->name('quotes-ost.index');
-    Route::inertia('statistics', 'Statistics')->name('statistics.index');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::get('library', [LibraryController::class, 'index'])->name('library.index');
+    Route::patch('library/{drama}/favorite', [LibraryController::class, 'toggleFavorite'])->name('library.favorite');
+    Route::patch('library/{drama}/status', [LibraryController::class, 'updateStatus'])->name('library.status');
+    Route::patch('library/{drama}/progress', [LibraryController::class, 'incrementProgress'])->name('library.progress');
+
+    Route::post('dramas', [DramaController::class, 'store'])->name('dramas.store');
+    Route::get('dramas/{drama}', [DramaController::class, 'show'])->name('dramas.show');
+    Route::put('dramas/{drama}', [DramaController::class, 'update'])->name('dramas.update');
+    Route::delete('dramas/{drama}', [DramaController::class, 'destroy'])->name('dramas.destroy');
+
+    Route::get('genres', [GenreController::class, 'index'])->name('genres.index');
+    Route::post('genres', [GenreController::class, 'store'])->name('genres.store');
+    Route::put('genres/{genre}', [GenreController::class, 'update'])->name('genres.update');
+    Route::delete('genres/{genre}', [GenreController::class, 'destroy'])->name('genres.destroy');
+
+    Route::get('actors', [ActorController::class, 'index'])->name('actors.index');
+    Route::post('actors', [ActorController::class, 'store'])->name('actors.store');
+    Route::get('actors/{actor}', [ActorController::class, 'show'])->name('actors.show');
+    Route::put('actors/{actor}', [ActorController::class, 'update'])->name('actors.update');
+    Route::patch('actors/{actor}/favorite', [ActorController::class, 'toggleFavorite'])->name('actors.favorite');
+    Route::delete('actors/{actor}', [ActorController::class, 'destroy'])->name('actors.destroy');
+
+    Route::get('reviews', [ReviewController::class, 'index'])->name('reviews.index');
+    Route::post('reviews', [ReviewController::class, 'store'])->name('reviews.store');
+    Route::put('reviews/{review}', [ReviewController::class, 'update'])->name('reviews.update');
+    Route::delete('reviews/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
+
+    Route::get('scrapbook', [ScrapbookController::class, 'index'])->name('scrapbook.index');
+    Route::post('scrapbook', [ScrapbookController::class, 'store'])->name('scrapbook.store');
+    Route::put('scrapbook/{scrapbook}', [ScrapbookController::class, 'update'])->name('scrapbook.update');
+    Route::delete('scrapbook/{scrapbook}', [ScrapbookController::class, 'destroy'])->name('scrapbook.destroy');
+
+    Route::get('quotes-ost', [QuotesOstController::class, 'index'])->name('quotes-ost.index');
+    Route::post('quotes', [QuoteController::class, 'store'])->name('quotes.store');
+    Route::put('quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
+    Route::patch('quotes/{quote}/favorite', [QuoteController::class, 'toggleFavorite'])->name('quotes.favorite');
+    Route::delete('quotes/{quote}', [QuoteController::class, 'destroy'])->name('quotes.destroy');
+
+    Route::post('osts', [OstController::class, 'store'])->name('osts.store');
+    Route::put('osts/{ost}', [OstController::class, 'update'])->name('osts.update');
+    Route::patch('osts/{ost}/favorite', [OstController::class, 'toggleFavorite'])->name('osts.favorite');
+    Route::delete('osts/{ost}', [OstController::class, 'destroy'])->name('osts.destroy');
+
+    Route::get('statistics', StatisticsController::class)->name('statistics.index');
 });
 
 require __DIR__.'/settings.php';

@@ -1,30 +1,644 @@
 <script setup lang="ts">
-import { Users } from '@lucide/vue';
-import ModulePlaceholder from '@/components/ModulePlaceholder.vue';
-import { index as actorsIndex } from '@/routes/actors';
+import { Head, Link, router } from '@inertiajs/vue3';
+import {
+    Film,
+    Heart,
+    ImagePlus,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+    Users,
+    X,
+} from '@lucide/vue';
+import { computed, reactive, ref } from 'vue';
+import { toast } from 'vue-sonner';
+import BaseButton from '@/components/BaseButton.vue';
+import BaseCard from '@/components/BaseCard.vue';
+import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
+import InputError from '@/components/InputError.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    destroy as destroyActor,
+    favorite as toggleFavoriteRoute,
+    index as actorsIndex,
+    show as showActor,
+    store as storeActor,
+    update as updateActor,
+} from '@/routes/actors';
+import type { ActorItem } from '@/types';
 
 defineOptions({
     layout: {
-        breadcrumbs: [
-            {
-                title: 'Actors & Actresses',
-                href: actorsIndex(),
-            },
-        ],
+        breadcrumbs: [{ title: 'Actors & Actresses', href: actorsIndex() }],
     },
 });
+
+const props = defineProps<{
+    actors: ActorItem[];
+}>();
+
+const searchQuery = ref('');
+const filterMode = ref<'all' | 'favorites'>('all');
+
+const formOpen = ref(false);
+const editingActor = ref<ActorItem | null>(null);
+const deleteTarget = ref<ActorItem | null>(null);
+const deleting = ref(false);
+const processing = ref(false);
+const errors = ref<Record<string, string>>({});
+const avatarPreview = ref<string | null>(null);
+
+const form = reactive({
+    name: '',
+    chinese_name: '',
+    nationality: '',
+    birth_date: '',
+    bio: '',
+    is_favorite: false,
+    avatar: null as File | null,
+    remove_avatar: false,
+});
+
+const filteredActors = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    return props.actors.filter((actor) => {
+        if (filterMode.value === 'favorites' && !actor.isFavorite) {
+            return false;
+        }
+        if (q) {
+            const matchName = actor.name.toLowerCase().includes(q);
+            const matchCn =
+                actor.chineseName?.toLowerCase().includes(q) ?? false;
+            if (!matchName && !matchCn) {
+                return false;
+            }
+        }
+        return true;
+    });
+});
+
+const openCreate = () => {
+    editingActor.value = null;
+    errors.value = {};
+    form.name = '';
+    form.chinese_name = '';
+    form.nationality = '';
+    form.birth_date = '';
+    form.bio = '';
+    form.is_favorite = false;
+    form.avatar = null;
+    form.remove_avatar = false;
+    avatarPreview.value = null;
+    formOpen.value = true;
+};
+
+const openEdit = (actor: ActorItem) => {
+    editingActor.value = actor;
+    errors.value = {};
+    form.name = actor.name;
+    form.chinese_name = actor.chineseName ?? '';
+    form.nationality = actor.nationality ?? '';
+    form.birth_date = actor.birthDate ?? '';
+    form.bio = actor.bio ?? '';
+    form.is_favorite = actor.isFavorite;
+    form.avatar = null;
+    form.remove_avatar = false;
+    avatarPreview.value = actor.avatarUrl ?? null;
+    formOpen.value = true;
+};
+
+const handleAvatarChange = (event: Event) => {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (!file) {
+        return;
+    }
+    form.avatar = file;
+    form.remove_avatar = false;
+    avatarPreview.value = URL.createObjectURL(file);
+};
+
+const clearAvatar = () => {
+    form.avatar = null;
+    form.remove_avatar = true;
+    avatarPreview.value = null;
+};
+
+const submitForm = () => {
+    errors.value = {};
+    processing.value = true;
+
+    const payload: Record<string, unknown> = {
+        name: form.name,
+        chinese_name: form.chinese_name || null,
+        nationality: form.nationality || null,
+        birth_date: form.birth_date || null,
+        bio: form.bio || null,
+        is_favorite: form.is_favorite ? 1 : 0,
+    };
+
+    if (form.avatar) {
+        payload.avatar = form.avatar;
+    }
+
+    if (editingActor.value) {
+        payload._method = 'put';
+        payload.remove_avatar = form.remove_avatar ? 1 : 0;
+
+        router.post(updateActor(editingActor.value.id).url, payload as any, {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                formOpen.value = false;
+            },
+            onError: (serverErrors) => {
+                errors.value = serverErrors;
+                toast.error('Please check the highlighted fields.');
+            },
+            onFinish: () => {
+                processing.value = false;
+            },
+        });
+        return;
+    }
+
+    router.post(storeActor().url, payload as any, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            formOpen.value = false;
+        },
+        onError: (serverErrors) => {
+            errors.value = serverErrors;
+            toast.error('Please check the highlighted fields.');
+        },
+        onFinish: () => {
+            processing.value = false;
+        },
+    });
+};
+
+const toggleFavorite = (actor: ActorItem) => {
+    router.patch(
+        toggleFavoriteRoute(actor.id).url,
+        {},
+        {
+            preserveScroll: true,
+            onError: () => toast.error('Could not update favorite actor.'),
+        },
+    );
+};
+
+const confirmDelete = () => {
+    if (!deleteTarget.value) {
+        return;
+    }
+    deleting.value = true;
+    router.delete(destroyActor(deleteTarget.value.id).url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteTarget.value = null;
+        },
+        onError: () => toast.error('Could not delete actor.'),
+        onFinish: () => {
+            deleting.value = false;
+        },
+    });
+};
 </script>
 
 <template>
-    <ModulePlaceholder
-        title="Actors & Actresses"
-        subtitle="Keep a curated gallery of your favorite Chinese drama actors, actresses, and memorable characters."
-        description="Browse cast profiles, spotlight favorite performers, and explore their dramas in your collection."
-        :icon="Users"
-        :highlights="[
-            'Shared actor catalog paired with personal favorite markers.',
-            'Editorial portrait cards with filmography highlights.',
-            'Quick filtering by drama and character roles.',
-        ]"
-    />
+    <Head title="Actors & Actresses" />
+
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
+        <!-- Header -->
+        <header
+            class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/85 px-5 py-5 shadow-card backdrop-blur-sm sm:flex-row sm:items-center sm:px-6"
+        >
+            <div class="space-y-1.5">
+                <span
+                    class="inline-flex items-center gap-1.5 rounded-full bg-blush px-2.5 py-0.5 text-xs font-medium text-blush-foreground"
+                >
+                    <Users class="size-3.5 text-primary" />
+                    <span>Cast Gallery</span>
+                </span>
+                <h1
+                    class="font-editorial text-3xl font-semibold text-foreground sm:text-4xl"
+                >
+                    Actors &amp; Actresses ♡
+                </h1>
+                <p class="max-w-2xl text-sm text-muted-foreground">
+                    Curate profiles of your favorite performers, link them to
+                    dramas, and revisit their filmographies.
+                </p>
+            </div>
+
+            <BaseButton variant="primary" size="md" @click="openCreate">
+                <Plus class="size-4" />
+                <span>Add Actor</span>
+            </BaseButton>
+        </header>
+
+        <!-- Search & Filter Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    @click="filterMode = 'all'"
+                    :class="[
+                        'cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition-all sm:text-sm',
+                        filterMode === 'all'
+                            ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                            : 'border-border bg-card text-foreground/80 hover:border-primary/40',
+                    ]"
+                >
+                    All ({{ actors.length }})
+                </button>
+                <button
+                    type="button"
+                    @click="filterMode = 'favorites'"
+                    :class="[
+                        'cursor-pointer rounded-full border px-4 py-1.5 text-xs font-medium transition-all sm:text-sm',
+                        filterMode === 'favorites'
+                            ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                            : 'border-border bg-card text-foreground/80 hover:border-primary/40',
+                    ]"
+                >
+                    Favorites ({{ actors.filter((a) => a.isFavorite).length }})
+                </button>
+            </div>
+
+            <label class="relative flex w-full items-center sm:w-72">
+                <Search
+                    class="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
+                />
+                <input
+                    v-model="searchQuery"
+                    type="text"
+                    placeholder="Search actor name..."
+                    class="h-9.5 w-full rounded-full border border-border/80 bg-card/90 pr-9 pl-9.5 text-sm text-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
+                />
+                <button
+                    v-if="searchQuery"
+                    type="button"
+                    @click="searchQuery = ''"
+                    class="absolute right-2.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+                >
+                    <X class="size-3.5" />
+                </button>
+            </label>
+        </div>
+
+        <!-- Actor Cards Grid -->
+        <div
+            v-if="filteredActors.length > 0"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+            <BaseCard
+                v-for="actor in filteredActors"
+                :key="actor.id"
+                interactive
+                padding="md"
+                as="article"
+                class="group flex flex-col justify-between gap-4"
+            >
+                <Link :href="showActor(actor.id)" class="flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3.5">
+                            <div
+                                class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-primary/25 bg-secondary shadow-xs transition-transform duration-300 group-hover:scale-105"
+                            >
+                                <img
+                                    v-if="actor.avatarUrl"
+                                    :src="actor.avatarUrl"
+                                    :alt="actor.name"
+                                    class="size-full object-cover"
+                                    loading="lazy"
+                                />
+                                <span
+                                    v-else
+                                    class="font-editorial text-lg font-semibold text-secondary-foreground"
+                                >
+                                    {{ actor.name.slice(0, 2).toUpperCase() }}
+                                </span>
+                            </div>
+
+                            <div class="min-w-0">
+                                <h2
+                                    class="font-editorial truncate text-xl leading-tight font-semibold text-foreground transition-colors group-hover:text-primary"
+                                >
+                                    {{ actor.name }}
+                                </h2>
+                                <p
+                                    v-if="actor.chineseName"
+                                    class="truncate text-xs text-muted-foreground"
+                                >
+                                    {{ actor.chineseName }}
+                                </p>
+                                <p
+                                    class="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                                >
+                                    <Film class="size-3 text-primary" />
+                                    <span>
+                                        {{ actor.dramasCount }}
+                                        {{
+                                            actor.dramasCount === 1
+                                                ? 'drama'
+                                                : 'dramas'
+                                        }}
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click.stop.prevent="toggleFavorite(actor)"
+                            :aria-label="
+                                actor.isFavorite
+                                    ? 'Remove from favorites'
+                                    : 'Add to favorites'
+                            "
+                            class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border/80 bg-background/80 transition hover:border-primary/40 hover:bg-blush"
+                        >
+                            <Heart
+                                class="size-3.5"
+                                :class="
+                                    actor.isFavorite
+                                        ? 'fill-primary text-primary'
+                                        : 'text-muted-foreground'
+                                "
+                            />
+                        </button>
+                    </div>
+
+                    <p
+                        v-if="actor.bio"
+                        class="line-clamp-2 text-xs leading-relaxed text-muted-foreground"
+                    >
+                        {{ actor.bio }}
+                    </p>
+                </Link>
+
+                <div
+                    class="flex items-center justify-between border-t border-border/60 pt-2.5"
+                >
+                    <Link
+                        :href="showActor(actor.id)"
+                        class="text-xs font-medium text-primary hover:underline"
+                    >
+                        View profile →
+                    </Link>
+
+                    <div class="flex items-center gap-1">
+                        <button
+                            type="button"
+                            @click="openEdit(actor)"
+                            class="flex size-7.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            :aria-label="`Edit ${actor.name}`"
+                        >
+                            <Pencil class="size-3.5" />
+                        </button>
+                        <button
+                            type="button"
+                            @click="deleteTarget = actor"
+                            class="flex size-7.5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/12 hover:text-destructive"
+                            :aria-label="`Delete ${actor.name}`"
+                        >
+                            <Trash2 class="size-3.5" />
+                        </button>
+                    </div>
+                </div>
+            </BaseCard>
+        </div>
+
+        <!-- Empty State -->
+        <BaseCard v-else variant="blush" padding="lg" class="text-center">
+            <div class="mx-auto max-w-md space-y-2.5">
+                <p
+                    class="font-editorial text-2xl font-semibold text-foreground"
+                >
+                    {{
+                        actors.length === 0
+                            ? 'No actors added yet ♡'
+                            : 'No actors match your filter'
+                    }}
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        actors.length === 0
+                            ? 'Add your favorite C-Drama actors and actresses to connect them to your drama entries.'
+                            : 'Try clearing your search or switching back to All actors.'
+                    }}
+                </p>
+                <div class="pt-2">
+                    <BaseButton
+                        v-if="actors.length === 0"
+                        variant="primary"
+                        @click="openCreate"
+                    >
+                        <Plus class="size-4" />
+                        <span>Add First Actor</span>
+                    </BaseButton>
+                    <BaseButton
+                        v-else
+                        variant="secondary"
+                        @click="
+                            searchQuery = '';
+                            filterMode = 'all';
+                        "
+                    >
+                        Reset Filters
+                    </BaseButton>
+                </div>
+            </div>
+        </BaseCard>
+
+        <!-- Create / Edit Actor Modal -->
+        <Dialog :open="formOpen" @update:open="formOpen = $event">
+            <DialogContent
+                class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground shadow-card-hover sm:max-w-lg"
+            >
+                <DialogHeader>
+                    <DialogTitle
+                        class="font-editorial text-2xl font-semibold text-foreground"
+                    >
+                        {{
+                            editingActor
+                                ? 'Edit Actor Profile'
+                                : 'Add Actor / Actress'
+                        }}
+                    </DialogTitle>
+                    <DialogDescription class="text-sm text-muted-foreground">
+                        Save cast profiles to feature them in your library and
+                        drama detail pages.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form @submit.prevent="submitForm" class="space-y-4">
+                    <!-- Avatar Upload -->
+                    <div
+                        class="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/60 p-3.5"
+                    >
+                        <div
+                            class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted"
+                        >
+                            <img
+                                v-if="avatarPreview"
+                                :src="avatarPreview"
+                                alt="Avatar preview"
+                                class="size-full object-cover"
+                            />
+                            <ImagePlus
+                                v-else
+                                class="size-5 text-muted-foreground"
+                            />
+                        </div>
+                        <div class="flex flex-1 flex-wrap items-center gap-2">
+                            <label class="cursor-pointer">
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary/40"
+                                >
+                                    <ImagePlus class="size-3.5 text-primary" />
+                                    <span>Upload Portrait</span>
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    class="sr-only"
+                                    @change="handleAvatarChange"
+                                />
+                            </label>
+                            <button
+                                v-if="avatarPreview"
+                                type="button"
+                                @click="clearAvatar"
+                                class="cursor-pointer text-xs text-destructive hover:underline"
+                            >
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                    <InputError :message="errors.avatar" />
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-foreground">
+                                Name <span class="text-primary">*</span>
+                            </label>
+                            <input
+                                v-model="form.name"
+                                type="text"
+                                required
+                                placeholder="e.g. Xiao Zhan"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm focus:border-primary/50 focus:outline-none"
+                            />
+                            <InputError :message="errors.name" />
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-foreground">
+                                Chinese Name
+                            </label>
+                            <input
+                                v-model="form.chinese_name"
+                                type="text"
+                                placeholder="e.g. 肖战"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm focus:border-primary/50 focus:outline-none"
+                            />
+                            <InputError :message="errors.chinese_name" />
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-foreground">
+                                Nationality
+                            </label>
+                            <input
+                                v-model="form.nationality"
+                                type="text"
+                                placeholder="e.g. Chinese"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm focus:border-primary/50 focus:outline-none"
+                            />
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-foreground">
+                                Birth Date
+                            </label>
+                            <input
+                                v-model="form.birth_date"
+                                type="date"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm focus:border-primary/50 focus:outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label class="text-xs font-medium text-foreground">
+                            Biography / Notes
+                        </label>
+                        <textarea
+                            v-model="form.bio"
+                            rows="3"
+                            placeholder="Notable performances, favorite roles..."
+                            class="w-full rounded-xl border border-border/80 bg-background/80 px-3 py-2 text-sm focus:border-primary/50 focus:outline-none"
+                        />
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="form.is_favorite = !form.is_favorite"
+                        :class="[
+                            'flex h-9.5 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border text-xs font-medium transition-all',
+                            form.is_favorite
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-border bg-background/80 text-foreground hover:border-primary/40',
+                        ]"
+                    >
+                        <Heart
+                            class="size-3.5"
+                            :class="form.is_favorite ? 'fill-current' : ''"
+                        />
+                        <span>
+                            {{
+                                form.is_favorite
+                                    ? 'Favorite Performer ♡'
+                                    : 'Mark as Favorite'
+                            }}
+                        </span>
+                    </button>
+
+                    <DialogFooter class="gap-2 pt-2">
+                        <BaseButton
+                            type="button"
+                            variant="secondary"
+                            @click="formOpen = false"
+                        >
+                            Cancel
+                        </BaseButton>
+                        <BaseButton type="submit" :loading="processing">
+                            {{ editingActor ? 'Save Changes' : 'Add Actor' }}
+                        </BaseButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <ConfirmDeleteDialog
+            :open="deleteTarget !== null"
+            @update:open="if (!$event) deleteTarget = null;"
+            :title="`Delete “${deleteTarget?.name ?? ''}”?`"
+            description="This actor will be removed from the catalog and detached from any drama casts."
+            confirm-label="Delete Actor"
+            :loading="deleting"
+            @confirm="confirmDelete"
+        />
+    </div>
 </template>

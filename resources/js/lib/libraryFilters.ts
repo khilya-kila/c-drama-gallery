@@ -9,6 +9,7 @@ export type StatusFilter = 'all' | DramaStatus;
 export type SettingFilter = 'all' | DramaSetting;
 export type GenreFilter = 'all' | DramaGenre;
 export type PlatformFilter = string;
+export type YearFilter = string;
 export type LibraryViewMode = 'grid' | 'compact';
 
 export type LibrarySortOption =
@@ -26,6 +27,7 @@ export type LibraryFilterState = {
     genre: GenreFilter;
     setting: SettingFilter;
     platform: PlatformFilter;
+    year: YearFilter;
     sortBy: LibrarySortOption;
 };
 
@@ -35,6 +37,7 @@ export const defaultLibraryFilters: LibraryFilterState = {
     genre: 'all',
     setting: 'all',
     platform: 'all',
+    year: 'all',
     sortBy: 'recently_added',
 };
 
@@ -50,10 +53,13 @@ export function filterAndSortDramas(
                 .toLowerCase()
                 .includes(normalizedQuery);
             const matchesOriginal =
+                drama.originalTitle?.toLowerCase().includes(normalizedQuery) ??
+                false;
+            const matchesChinese =
                 drama.chineseTitle?.toLowerCase().includes(normalizedQuery) ??
                 false;
 
-            if (!matchesEnglish && !matchesOriginal) {
+            if (!matchesEnglish && !matchesOriginal && !matchesChinese) {
                 return false;
             }
         }
@@ -74,6 +80,13 @@ export function filterAndSortDramas(
             return false;
         }
 
+        if (
+            filters.year !== 'all' &&
+            String(drama.year ?? '') !== filters.year
+        ) {
+            return false;
+        }
+
         return true;
     });
 
@@ -84,20 +97,28 @@ export function filterAndSortDramas(
             case 'title_desc':
                 return b.title.localeCompare(a.title);
             case 'year_desc':
-                return b.year - a.year || a.title.localeCompare(b.title);
+                return (
+                    (b.year ?? 0) - (a.year ?? 0) ||
+                    a.title.localeCompare(b.title)
+                );
             case 'year_asc':
-                return a.year - b.year || a.title.localeCompare(b.title);
+                return (
+                    (a.year ?? 9999) - (b.year ?? 9999) ||
+                    a.title.localeCompare(b.title)
+                );
             case 'episodes_desc':
                 return (
-                    b.episodes - a.episodes || a.title.localeCompare(b.title)
+                    (b.episodes ?? 0) - (a.episodes ?? 0) ||
+                    a.title.localeCompare(b.title)
                 );
             case 'episodes_asc':
                 return (
-                    a.episodes - b.episodes || a.title.localeCompare(b.title)
+                    (a.episodes ?? 9999) - (b.episodes ?? 9999) ||
+                    a.title.localeCompare(b.title)
                 );
             case 'recently_added':
             default:
-                return (a.addedOrder ?? a.id) - (b.addedOrder ?? b.id);
+                return (b.addedOrder ?? b.id) - (a.addedOrder ?? a.id);
         }
     });
 }

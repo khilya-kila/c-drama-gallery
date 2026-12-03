@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Actor;
+use App\Models\Drama;
+use App\Models\Genre;
+use App\Models\LibraryEntry;
+use App\Models\Ost;
+use App\Models\Quote;
+use App\Models\Review;
+use App\Models\ScrapbookEntry;
+use Illuminate\Support\Collection;
+
+class DiaryPresenter
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public static function genre(Genre $genre): array
+    {
+        return [
+            'id' => $genre->id,
+            'name' => $genre->name,
+            'slug' => $genre->slug,
+            'dramasCount' => $genre->dramas_count ?? null,
+        ];
+    }
+
+    /**
+     * @param  Collection<int, int>|array<int, int>  $favoriteActorIds
+     * @return array<string, mixed>
+     */
+    public static function actor(Actor $actor, Collection|array $favoriteActorIds = [], bool $withDramas = false): array
+    {
+        $favoriteIds = $favoriteActorIds instanceof Collection
+            ? $favoriteActorIds->all()
+            : $favoriteActorIds;
+
+        $data = [
+            'id' => $actor->id,
+            'name' => $actor->name,
+            'chineseName' => $actor->chinese_name,
+            'avatarUrl' => $actor->avatarUrl(),
+            'nationality' => $actor->nationality,
+            'birthDate' => $actor->birth_date?->format('Y-m-d'),
+            'bio' => $actor->bio,
+            'isFavorite' => in_array($actor->id, $favoriteIds, true),
+            'dramasCount' => $actor->dramas_count ?? ($actor->relationLoaded('dramas') ? $actor->dramas->count() : 0),
+        ];
+
+        if ($withDramas && $actor->relationLoaded('dramas')) {
+            $data['dramas'] = $actor->dramas->map(fn (Drama $drama) => [
+                'id' => $drama->id,
+                'title' => $drama->english_title,
+                'chineseTitle' => $drama->chinese_title ?? $drama->original_title,
+                'year' => $drama->release_year,
+                'posterUrl' => $drama->posterUrl(),
+                'characterName' => $drama->pivot?->character_name,
+                'roleType' => $drama->pivot?->role_type,
+            ])->values()->all();
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function dramaFromEntry(LibraryEntry $entry, bool $withDetails = false): array
+    {
+        $drama = $entry->drama;
+
+        $genres = $drama->relationLoaded('genres')
+            ? $drama->genres->map(fn (Genre $genre) => self::genre($genre))->values()->all()
+            : [];
+
+        $cast = $drama->relationLoaded('actors')
+            ? $drama->actors->map(fn (Actor $actor) => [
+                'id' => $actor->id,
+                'name' => $actor->name,
+                'chineseName' => $actor->chinese_name,
+                'avatarUrl' => $actor->avatarUrl(),
+                'characterName' => $actor->pivot?->character_name,
+                'roleType' => $actor->pivot?->role_type ?? 'lead',
+            ])->values()->all()
+            : [];
+
+        $data = [
+            'id' => $drama->id,
+            'libraryEntryId' => $entry->id,
+            'title' => $drama->english_title,
+            'englishTitle' => $drama->english_title,
+            'originalTitle' => $drama->original_title,
+            'chineseTitle' => $drama->chinese_title ?: $drama->original_title,
+            'rawChineseTitle' => $drama->chinese_title,
+            'posterUrl' => $drama->posterUrl(),
+            'bannerUrl' => $drama->bannerUrl(),
+            'synopsis' => $drama->synopsis,
+            'year' => $drama->release_year,
+            'releaseYear' => $drama->release_year,
+            'setting' => $drama->setting ?: 'Historical',
+            'director' => $drama->director,
+            'platform' => $drama->platform,
+            'episodes' => $drama->total_episodes,
+            'totalEpisodes' => $drama->total_episodes,
+            'watchedEpisodes' => $entry->watched_episodes,
+            'status' => $entry->status,
+            'isFavorite' => $entry->is_favorite,
+            'personalNotes' => $entry->personal_notes,
+            'note' => $entry->personal_notes,
+            'genres' => array_map(fn (array $genre) => $genre['name'], $genres),
+            'genreItems' => $genres,
+            'cast' => $cast,
+            'posterPalette' => $drama->poster_palette ?: Drama::DEFAULT_PALETTE,
+            'addedAtLabel' => $entry->updated_at?->diffForHumans() ?? 'Recently',
+            'addedOrder' => $entry->id,
+        ];
+
+        if ($withDetails) {
+            $data['createdAt'] = $entry->created_at?->toDateString();
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function review(Review $review): array
+    {
+        $drama = $review->drama;
+        $entryStatus = $drama?->relationLoaded('libraryEntries')
+            ? $drama->libraryEntries->first()?->status
+            : null;
+
+        return [
+            'id' => $review->id,
+            'dramaId' => $review->drama_id,
+            'dramaTitle' => $drama?->english_title ?? 'Unknown Drama',
+            'chineseTitle' => $drama?->chinese_title ?: $drama?->original_title,
+            'status' => $entryStatus ?? 'completed',
+            'posterUrl' => $drama?->posterUrl(),
+            'headline' => $review->headline,
+            'content' => $review->content,
+            'moodTag' => $review->mood_tag,
+            'entryDate' => $review->entry_date?->format('Y-m-d'),
+            'entryDateLabel' => $review->entry_date?->format('d M Y') ?? $review->created_at?->format('d M Y'),
+            'genres' => $drama?->relationLoaded('genres')
+                ? $drama->genres->pluck('name')->values()->all()
+                : [],
+            'stills' => $review->stillUrls(),
+            'rawStills' => $review->stills ?? [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function scrapbook(ScrapbookEntry $entry): array
+    {
+        return [
+            'id' => $entry->id,
+            'dramaId' => $entry->drama_id,
+            'dramaTitle' => $entry->drama?->english_title,
+            'chineseTitle' => $entry->drama?->chinese_title ?: $entry->drama?->original_title,
+            'title' => $entry->title,
+            'caption' => $entry->caption,
+            'imageUrl' => $entry->imageUrl(),
+            'moodTag' => $entry->mood_tag,
+            'pinnedDate' => $entry->pinned_date?->format('Y-m-d'),
+            'pinnedDateLabel' => $entry->pinned_date?->format('d M Y') ?? $entry->created_at?->format('d M Y'),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function quote(Quote $quote): array
+    {
+        return [
+            'id' => $quote->id,
+            'dramaId' => $quote->drama_id,
+            'dramaTitle' => $quote->drama?->english_title,
+            'englishLine' => $quote->english_line,
+            'chineseLine' => $quote->chinese_line,
+            'speaker' => $quote->speaker,
+            'episodeNumber' => $quote->episode_number,
+            'isFavorite' => $quote->is_favorite,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function ost(Ost $ost): array
+    {
+        return [
+            'id' => $ost->id,
+            'dramaId' => $ost->drama_id,
+            'dramaTitle' => $ost->drama?->english_title,
+            'title' => $ost->title,
+            'chineseTitle' => $ost->chinese_title,
+            'artist' => $ost->artist,
+            'mood' => $ost->mood,
+            'lyricsSnippet' => $ost->lyrics_snippet,
+            'externalUrl' => $ost->external_url,
+            'isFavorite' => $ost->is_favorite,
+        ];
+    }
+}

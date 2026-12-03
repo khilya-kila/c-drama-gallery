@@ -38,6 +38,7 @@ const nextSlide = () => {
     >
         <!-- Cinematic backdrop artwork -->
         <img
+            v-if="currentSpotlight.imageUrl"
             :src="currentSpotlight.imageUrl"
             :alt="currentSpotlight.imageAlt"
             class="pointer-events-none absolute inset-0 size-full object-cover object-center transition-all duration-700"

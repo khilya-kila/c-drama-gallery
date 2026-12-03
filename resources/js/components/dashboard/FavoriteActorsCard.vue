@@ -38,11 +38,18 @@ defineProps<Props>();
                     class="relative size-14 overflow-hidden rounded-full border-2 border-primary/25 bg-secondary shadow-xs transition duration-300 group-hover:scale-105 group-hover:border-primary/60"
                 >
                     <img
+                        v-if="actor.avatarUrl"
                         :src="actor.avatarUrl"
                         :alt="actor.name"
                         class="size-full object-cover"
                         loading="lazy"
                     />
+                    <span
+                        v-else
+                        class="font-editorial flex size-full items-center justify-center text-sm font-semibold text-secondary-foreground"
+                    >
+                        {{ actor.initials }}
+                    </span>
                 </div>
                 <div class="min-w-0">
                     <p

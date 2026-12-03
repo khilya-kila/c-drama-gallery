@@ -52,9 +52,10 @@ defineProps<Props>();
                 >
                     <!-- Distinct Drama Poster -->
                     <div
-                        class="relative h-36 w-full overflow-hidden rounded-xl shadow-xs md:h-full md:min-h-[136px]"
+                        class="relative h-36 w-full overflow-hidden rounded-xl bg-secondary shadow-xs md:h-full md:min-h-[136px]"
                     >
                         <img
+                            v-if="review.posterUrl"
                             :src="review.posterUrl"
                             :alt="`${review.dramaTitle} poster`"
                             class="size-full object-cover"

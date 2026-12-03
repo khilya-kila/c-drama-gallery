@@ -11,22 +11,72 @@ export type DramaGenre =
     | 'Xianxia'
     | 'Wuxia'
     | 'Suspense'
-    | 'Comedy';
+    | 'Comedy'
+    | (string & {});
+
+export type GenreItem = {
+    id: number;
+    name: string;
+    slug: string;
+    dramasCount?: number | null;
+};
+
+export type CastMemberItem = {
+    id: number;
+    name: string;
+    chineseName?: string | null;
+    avatarUrl?: string | null;
+    characterName?: string | null;
+    roleType?: string | null;
+};
+
+export type ActorItem = {
+    id: number;
+    name: string;
+    chineseName?: string | null;
+    avatarUrl?: string | null;
+    nationality?: string | null;
+    birthDate?: string | null;
+    bio?: string | null;
+    isFavorite: boolean;
+    dramasCount: number;
+    dramas?: {
+        id: number;
+        title: string;
+        chineseTitle?: string | null;
+        year?: number | null;
+        posterUrl?: string | null;
+        characterName?: string | null;
+        roleType?: string | null;
+    }[];
+};
 
 export type DramaPreviewItem = {
     id: number;
+    libraryEntryId?: number;
     title: string;
-    chineseTitle?: string;
-    year: number;
-    episodes: number;
+    englishTitle?: string;
+    originalTitle?: string | null;
+    chineseTitle?: string | null;
+    rawChineseTitle?: string | null;
+    year?: number | null;
+    releaseYear?: number | null;
+    episodes?: number | null;
+    totalEpisodes?: number | null;
     watchedEpisodes?: number;
     status: DramaStatus;
     setting: DramaSetting;
     genres: DramaGenre[];
-    note?: string;
-    posterUrl?: string;
+    genreItems?: GenreItem[];
+    cast?: CastMemberItem[];
+    synopsis?: string | null;
+    director?: string | null;
+    note?: string | null;
+    personalNotes?: string | null;
+    posterUrl?: string | null;
     posterAlt?: string;
-    platform?: string;
+    bannerUrl?: string | null;
+    platform?: string | null;
     addedAtLabel?: string;
     addedOrder?: number;
     posterPalette: {
@@ -40,13 +90,14 @@ export type DramaPreviewItem = {
 
 export type HeroSpotlight = {
     id: number;
+    dramaId?: number;
     eyebrow: string;
     title: string;
-    chineseTitle: string;
+    chineseTitle?: string | null;
     subtitle: string;
     quote: string;
     quoteCaption: string;
-    imageUrl: string;
+    imageUrl?: string | null;
     imageAlt: string;
     status: DramaStatus;
     genres: DramaGenre[];
@@ -54,35 +105,76 @@ export type HeroSpotlight = {
 
 export type DramaReviewPreview = {
     id: number;
+    dramaId?: number;
     dramaTitle: string;
-    chineseTitle: string;
+    chineseTitle?: string | null;
     status: DramaStatus;
-    posterUrl: string;
+    posterUrl?: string | null;
     headline: string;
-    excerpt: string;
-    entryDate: string;
-    moodTag: string;
+    excerpt?: string;
+    content?: string;
+    entryDate?: string | null;
+    entryDateLabel?: string | null;
+    moodTag?: string | null;
     genres: DramaGenre[];
     stills: string[];
+    rawStills?: string[];
     extraStillCount?: number;
+};
+
+export type ScrapbookItem = {
+    id: number;
+    dramaId?: number | null;
+    dramaTitle?: string | null;
+    chineseTitle?: string | null;
+    title: string;
+    caption?: string | null;
+    imageUrl?: string | null;
+    moodTag?: string | null;
+    pinnedDate?: string | null;
+    pinnedDateLabel?: string | null;
+};
+
+export type QuoteItem = {
+    id: number;
+    dramaId?: number | null;
+    dramaTitle?: string | null;
+    englishLine: string;
+    chineseLine?: string | null;
+    speaker?: string | null;
+    episodeNumber?: number | null;
+    isFavorite: boolean;
+};
+
+export type OstItem = {
+    id: number;
+    dramaId?: number | null;
+    dramaTitle?: string | null;
+    title: string;
+    chineseTitle?: string | null;
+    artist: string;
+    mood?: string | null;
+    lyricsSnippet?: string | null;
+    externalUrl?: string | null;
+    isFavorite: boolean;
 };
 
 export type FavoriteActorPreview = {
     id: number;
     name: string;
-    chineseName: string;
+    chineseName?: string | null;
     initials: string;
-    role: string;
-    notableDrama: string;
-    avatarUrl: string;
+    role?: string | null;
+    notableDrama?: string | null;
+    avatarUrl?: string | null;
 };
 
 export type DailyQuote = {
     id: number;
-    chineseLine: string;
+    chineseLine?: string | null;
     englishLine: string;
-    dramaTitle: string;
-    speaker: string;
+    dramaTitle?: string | null;
+    speaker?: string | null;
 };
 
 export type GenreStat = {

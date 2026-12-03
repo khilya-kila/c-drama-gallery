@@ -119,7 +119,7 @@ const statusCounts = computed(() => ({
 const totalEpisodesWatched = computed(() =>
     dramas.value.reduce((total, drama) => {
         if (drama.status === 'completed') {
-            return total + drama.episodes;
+            return total + (drama.episodes ?? 0);
         }
         if (drama.status === 'watching') {
             return total + (drama.watchedEpisodes ?? 0);
@@ -147,7 +147,7 @@ const incrementEpisode = (id: number) => {
     }
 
     const nextEpisode = (target.watchedEpisodes ?? 0) + 1;
-    if (nextEpisode >= target.episodes) {
+    if (target.episodes && nextEpisode >= target.episodes) {
         target.watchedEpisodes = target.episodes;
         target.status = 'completed';
         target.addedAtLabel = 'Finished today';

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import {
     ArrowUpDown,
     Building2,
+    Calendar,
     Landmark,
     LayoutGrid,
     LibraryBig,
     List,
+    Plus,
     RotateCcw,
     Search,
     Sparkles,
@@ -17,8 +19,11 @@ import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
+import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import DramaPosterCard from '@/components/DramaPosterCard.vue';
 import DramaCompactCard from '@/components/library/DramaCompactCard.vue';
+import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
+import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
 import {
     Select,
     SelectContent,
@@ -26,12 +31,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    initialLibraryDramas,
-    libraryGenres,
-    libraryPlatforms,
-    librarySettings,
-} from '@/data/libraryMock';
 import {
     defaultLibraryFilters,
     filterAndSortDramas,
@@ -41,9 +40,14 @@ import {
     type PlatformFilter,
     type SettingFilter,
     type StatusFilter,
+    type YearFilter,
 } from '@/lib/libraryFilters';
-import { index as libraryIndex } from '@/routes/library';
-import type { DramaPreviewItem } from '@/types';
+import { destroy as destroyDrama } from '@/routes/dramas';
+import {
+    favorite as toggleFavoriteRoute,
+    index as libraryIndex,
+} from '@/routes/library';
+import type { ActorItem, DramaPreviewItem, GenreItem } from '@/types';
 
 defineOptions({
     layout: {
@@ -56,17 +60,26 @@ defineOptions({
     },
 });
 
-const dramas = ref<DramaPreviewItem[]>(
-    initialLibraryDramas.map((drama) => ({ ...drama })),
-);
+const props = defineProps<{
+    dramas: DramaPreviewItem[];
+    genres: GenreItem[];
+    actors: ActorItem[];
+}>();
 
 const searchQuery = ref(defaultLibraryFilters.searchQuery);
 const selectedStatus = ref<StatusFilter>(defaultLibraryFilters.status);
 const selectedGenre = ref<GenreFilter>(defaultLibraryFilters.genre);
 const selectedSetting = ref<SettingFilter>(defaultLibraryFilters.setting);
 const selectedPlatform = ref<PlatformFilter>(defaultLibraryFilters.platform);
+const selectedYear = ref<YearFilter>(defaultLibraryFilters.year);
 const sortBy = ref<LibrarySortOption>(defaultLibraryFilters.sortBy);
 const viewMode = ref<LibraryViewMode>('grid');
+
+const dramaFormOpen = ref(false);
+const editingDrama = ref<DramaPreviewItem | null>(null);
+const genreDialogOpen = ref(false);
+const deleteTarget = ref<DramaPreviewItem | null>(null);
+const deleting = ref(false);
 
 const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -81,8 +94,8 @@ const settingOptions: {
     icon?: typeof Landmark;
 }[] = [
     { value: 'all', label: 'All Settings' },
-    { value: librarySettings[0], label: 'Historical', icon: Landmark },
-    { value: librarySettings[1], label: 'Modern', icon: Building2 },
+    { value: 'Historical', label: 'Historical', icon: Landmark },
+    { value: 'Modern', label: 'Modern', icon: Building2 },
 ];
 
 const sortOptions: { value: LibrarySortOption; label: string }[] = [
@@ -95,24 +108,45 @@ const sortOptions: { value: LibrarySortOption; label: string }[] = [
     { value: 'episodes_asc', label: 'Episodes (Fewest)' },
 ];
 
+const availablePlatforms = computed(() => {
+    const set = new Set<string>();
+    for (const drama of props.dramas) {
+        if (drama.platform) {
+            set.add(drama.platform);
+        }
+    }
+    return [...set].sort((a, b) => a.localeCompare(b));
+});
+
+const availableYears = computed(() => {
+    const set = new Set<number>();
+    for (const drama of props.dramas) {
+        if (drama.year) {
+            set.add(drama.year);
+        }
+    }
+    return [...set].sort((a, b) => b - a);
+});
+
 const statusCounts = computed(() => ({
-    all: dramas.value.length,
-    watching: dramas.value.filter((drama) => drama.status === 'watching')
+    all: props.dramas.length,
+    watching: props.dramas.filter((drama) => drama.status === 'watching')
         .length,
-    completed: dramas.value.filter((drama) => drama.status === 'completed')
+    completed: props.dramas.filter((drama) => drama.status === 'completed')
         .length,
-    plan_to_watch: dramas.value.filter(
+    plan_to_watch: props.dramas.filter(
         (drama) => drama.status === 'plan_to_watch',
     ).length,
 }));
 
 const filteredDramas = computed(() =>
-    filterAndSortDramas(dramas.value, {
+    filterAndSortDramas(props.dramas, {
         searchQuery: searchQuery.value,
         status: selectedStatus.value,
         genre: selectedGenre.value,
         setting: selectedSetting.value,
         platform: selectedPlatform.value,
+        year: selectedYear.value,
         sortBy: sortBy.value,
     }),
 );
@@ -123,7 +157,8 @@ const hasActiveFilters = computed(
         selectedStatus.value !== 'all' ||
         selectedGenre.value !== 'all' ||
         selectedSetting.value !== 'all' ||
-        selectedPlatform.value !== 'all',
+        selectedPlatform.value !== 'all' ||
+        selectedYear.value !== 'all',
 );
 
 const activeFilterChips = computed(() => {
@@ -182,6 +217,16 @@ const activeFilterChips = computed(() => {
         });
     }
 
+    if (selectedYear.value !== 'all') {
+        chips.push({
+            key: 'year',
+            label: `Year: ${selectedYear.value}`,
+            clear: () => {
+                selectedYear.value = 'all';
+            },
+        });
+    }
+
     return chips;
 });
 
@@ -191,21 +236,51 @@ const resetAllFilters = () => {
     selectedGenre.value = defaultLibraryFilters.genre;
     selectedSetting.value = defaultLibraryFilters.setting;
     selectedPlatform.value = defaultLibraryFilters.platform;
+    selectedYear.value = defaultLibraryFilters.year;
     sortBy.value = defaultLibraryFilters.sortBy;
 };
 
+const openCreateDrama = () => {
+    editingDrama.value = null;
+    dramaFormOpen.value = true;
+};
+
+const openEditDrama = (drama: DramaPreviewItem) => {
+    editingDrama.value = drama;
+    dramaFormOpen.value = true;
+};
+
 const toggleFavorite = (id: number) => {
-    const target = dramas.value.find((drama) => drama.id === id);
-    if (!target) {
+    router.patch(
+        toggleFavoriteRoute(id).url,
+        {},
+        {
+            preserveScroll: true,
+            onError: () => {
+                toast.error('Failed to update favorite status.');
+            },
+        },
+    );
+};
+
+const confirmDeleteDrama = () => {
+    if (!deleteTarget.value) {
         return;
     }
 
-    target.isFavorite = !target.isFavorite;
-    toast.success(
-        target.isFavorite
-            ? `Added "${target.title}" to favorites ♡`
-            : `Removed "${target.title}" from favorites`,
-    );
+    deleting.value = true;
+    router.delete(destroyDrama(deleteTarget.value.id).url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteTarget.value = null;
+        },
+        onError: () => {
+            toast.error('Could not delete this drama.');
+        },
+        onFinish: () => {
+            deleting.value = false;
+        },
+    });
 };
 </script>
 
@@ -215,7 +290,7 @@ const toggleFavorite = (id: number) => {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
         <!-- Editorial Page Header -->
         <header
-            class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/85 px-5 py-5 shadow-card backdrop-blur-sm sm:flex-row sm:items-center sm:px-6"
+            class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/85 px-5 py-5 shadow-card backdrop-blur-sm lg:flex-row lg:items-center lg:px-6"
         >
             <div class="space-y-1.5">
                 <div
@@ -241,46 +316,65 @@ const toggleFavorite = (id: number) => {
                     My Library ♡
                 </h1>
                 <p class="max-w-2xl text-sm text-muted-foreground">
-                    Browse your Chinese drama shelf across Watching, Completed,
-                    and Plan to Watch — curated by genre, era, and streaming
-                    home.
+                    Browse and manage your Chinese drama shelf across Watching,
+                    Completed, and Plan to Watch.
                 </p>
             </div>
 
-            <!-- View Mode Switcher (Grid & Compact) -->
-            <div
-                class="inline-flex w-fit shrink-0 items-center gap-1 self-start rounded-full border border-border/80 bg-muted/70 p-1 sm:self-center"
-                role="group"
-                aria-label="Library view mode"
-            >
-                <button
-                    type="button"
-                    @click="viewMode = 'grid'"
-                    :aria-pressed="viewMode === 'grid'"
-                    :class="[
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                        viewMode === 'grid'
-                            ? 'bg-primary text-primary-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground',
-                    ]"
+            <div class="flex flex-wrap items-center gap-2.5">
+                <BaseButton
+                    variant="secondary"
+                    size="md"
+                    @click="genreDialogOpen = true"
                 >
-                    <LayoutGrid class="size-3.5" />
-                    <span>Grid</span>
-                </button>
-                <button
-                    type="button"
-                    @click="viewMode = 'compact'"
-                    :aria-pressed="viewMode === 'compact'"
-                    :class="[
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
-                        viewMode === 'compact'
-                            ? 'bg-primary text-primary-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground',
-                    ]"
+                    <Sparkles class="size-4 text-primary" />
+                    <span>Manage Genres</span>
+                </BaseButton>
+
+                <BaseButton
+                    variant="primary"
+                    size="md"
+                    @click="openCreateDrama"
                 >
-                    <List class="size-3.5" />
-                    <span>Compact</span>
-                </button>
+                    <Plus class="size-4" />
+                    <span>Add Drama</span>
+                </BaseButton>
+
+                <!-- View Mode Switcher (Grid & Compact) -->
+                <div
+                    class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-border/80 bg-muted/70 p-1"
+                    role="group"
+                    aria-label="Library view mode"
+                >
+                    <button
+                        type="button"
+                        @click="viewMode = 'grid'"
+                        :aria-pressed="viewMode === 'grid'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
+                            viewMode === 'grid'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                        ]"
+                    >
+                        <LayoutGrid class="size-3.5" />
+                        <span>Grid</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="viewMode = 'compact'"
+                        :aria-pressed="viewMode === 'compact'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all',
+                            viewMode === 'compact'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground',
+                        ]"
+                    >
+                        <List class="size-3.5" />
+                        <span>Compact</span>
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -349,10 +443,10 @@ const toggleFavorite = (id: number) => {
                 </div>
             </div>
 
-            <!-- Search, Genre, Platform & Sort Controls -->
+            <!-- Search, Genre, Platform, Year & Sort Controls -->
             <BaseCard padding="sm" class="bg-card/90 backdrop-blur-sm">
                 <div
-                    class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]"
+                    class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_repeat(4,minmax(0,1fr))]"
                 >
                     <!-- Search by Drama Title -->
                     <label class="relative flex items-center">
@@ -395,11 +489,11 @@ const toggleFavorite = (id: number) => {
                         >
                             <SelectItem value="all">All Genres</SelectItem>
                             <SelectItem
-                                v-for="genre in libraryGenres"
-                                :key="genre"
-                                :value="genre"
+                                v-for="genre in genres"
+                                :key="genre.id"
+                                :value="genre.name"
                             >
-                                {{ genre }}
+                                {{ genre.name }}
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -420,11 +514,38 @@ const toggleFavorite = (id: number) => {
                         >
                             <SelectItem value="all">All Platforms</SelectItem>
                             <SelectItem
-                                v-for="platform in libraryPlatforms"
+                                v-for="platform in availablePlatforms"
                                 :key="platform"
                                 :value="platform"
                             >
                                 {{ platform }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <!-- Filter by Release Year -->
+                    <Select v-model="selectedYear">
+                        <SelectTrigger
+                            aria-label="Filter by release year"
+                            class="h-9.5 w-full rounded-full border-border/80 bg-background/80 px-3.5 text-xs shadow-2xs sm:text-sm"
+                        >
+                            <span class="flex items-center gap-2 truncate">
+                                <Calendar
+                                    class="size-3.5 shrink-0 text-primary"
+                                />
+                                <SelectValue placeholder="All Years" />
+                            </span>
+                        </SelectTrigger>
+                        <SelectContent
+                            class="rounded-2xl border-border/80 bg-popover shadow-card-hover"
+                        >
+                            <SelectItem value="all">All Years</SelectItem>
+                            <SelectItem
+                                v-for="year in availableYears"
+                                :key="year"
+                                :value="String(year)"
+                            >
+                                {{ year }}
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -508,7 +629,10 @@ const toggleFavorite = (id: number) => {
                     :key="drama.id"
                     :drama="drama"
                     show-library-meta
+                    show-actions
                     @toggle-favorite="toggleFavorite"
+                    @edit="openEditDrama"
+                    @delete="deleteTarget = $event"
                 />
             </div>
 
@@ -518,12 +642,44 @@ const toggleFavorite = (id: number) => {
                     v-for="drama in filteredDramas"
                     :key="drama.id"
                     :drama="drama"
+                    show-actions
                     @toggle-favorite="toggleFavorite"
+                    @edit="openEditDrama"
+                    @delete="deleteTarget = $event"
                 />
             </div>
         </section>
 
-        <!-- Empty Filter State -->
+        <!-- Empty State (no dramas in DB yet vs filter mismatch) -->
+        <BaseCard
+            v-else-if="dramas.length === 0"
+            variant="blush"
+            padding="lg"
+            class="text-center"
+        >
+            <div class="mx-auto max-w-md space-y-2.5">
+                <p
+                    class="font-editorial text-2xl font-semibold text-foreground"
+                >
+                    Your drama shelf is waiting ♡
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    Add your first Chinese drama to start tracking episodes,
+                    genres, casts, and personal notes.
+                </p>
+                <div class="pt-2">
+                    <BaseButton
+                        variant="primary"
+                        size="md"
+                        @click="openCreateDrama"
+                    >
+                        <Plus class="size-4" />
+                        <span>Add Your First Drama</span>
+                    </BaseButton>
+                </div>
+            </div>
+        </BaseCard>
+
         <BaseCard v-else variant="blush" padding="lg" class="text-center">
             <div class="mx-auto max-w-md space-y-2">
                 <p
@@ -533,7 +689,7 @@ const toggleFavorite = (id: number) => {
                 </p>
                 <p class="text-sm text-muted-foreground">
                     Try adjusting your title search or clearing one of the
-                    active genre, status, setting, or platform filters.
+                    active genre, status, setting, year, or platform filters.
                 </p>
                 <div class="pt-3">
                     <BaseButton
@@ -547,5 +703,33 @@ const toggleFavorite = (id: number) => {
                 </div>
             </div>
         </BaseCard>
+
+        <!-- Drama Create / Edit Modal -->
+        <DramaFormDialog
+            :open="dramaFormOpen"
+            @update:open="dramaFormOpen = $event"
+            :drama="editingDrama"
+            :genres="genres"
+            :actors="actors"
+            @open-genres="genreDialogOpen = true"
+        />
+
+        <!-- Genre Management Modal -->
+        <GenreManagementDialog
+            :open="genreDialogOpen"
+            @update:open="genreDialogOpen = $event"
+            :genres="genres"
+        />
+
+        <!-- Delete Confirmation Dialog -->
+        <ConfirmDeleteDialog
+            :open="deleteTarget !== null"
+            @update:open="if (!$event) deleteTarget = null;"
+            :title="`Delete “${deleteTarget?.title ?? ''}”?`"
+            description="This will remove the drama from your library along with its personal notes and related reviews."
+            confirm-label="Delete Drama"
+            :loading="deleting"
+            @confirm="confirmDeleteDrama"
+        />
     </div>
 </template>
