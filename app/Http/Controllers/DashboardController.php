@@ -102,7 +102,9 @@ class DashboardController extends Controller
             ->values();
 
         $favoriteActors = $user->favoriteActors()
-            ->with('dramas')
+            ->with([
+                'dramas' => fn ($query) => $query->inUserLibrary($user->id),
+            ])
             ->take(6)
             ->get()
             ->map(function (Actor $actor) {

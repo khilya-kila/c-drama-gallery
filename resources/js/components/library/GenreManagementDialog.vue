@@ -119,23 +119,19 @@ const confirmDelete = () => {
 
     deleting.value = true;
     const target = deleteTarget.value;
-    const force = (target.dramasCount ?? 0) > 0;
 
-    router.delete(
-        destroyGenre(target.id, { query: force ? { force: 1 } : {} }).url,
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                deleteTarget.value = null;
-            },
-            onError: () => {
-                toast.error('Could not delete genre.');
-            },
-            onFinish: () => {
-                deleting.value = false;
-            },
+    router.delete(destroyGenre(target.id, { query: { force: 1 } }).url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteTarget.value = null;
         },
-    );
+        onError: (errors) => {
+            toast.error(errors.genre ?? 'Could not delete genre.');
+        },
+        onFinish: () => {
+            deleting.value = false;
+        },
+    });
 };
 </script>
 

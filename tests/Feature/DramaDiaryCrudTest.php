@@ -219,3 +219,77 @@ test('actors and reviews CRUD work and isolate per user', function () {
     $this->actingAs($other);
     $this->delete(route('reviews.destroy', $review))->assertForbidden();
 });
+
+test('deleted library dramas no longer appear on actor profiles or counts when another user still keeps the drama', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+
+    $actor = Actor::create(['name' => 'Xiao Zhan', 'chinese_name' => '肖战']);
+    $user->favoriteActors()->attach($actor->id);
+
+    $drama = Drama::create([
+        'created_by_user_id' => $user->id,
+        'english_title' => 'The Untamed',
+        'setting' => 'Historical',
+    ]);
+    $drama->actors()->attach($actor->id, [
+        'character_name' => 'Wei Wuxian',
+        'role_type' => 'lead',
+    ]);
+
+    LibraryEntry::create([
+        'user_id' => $user->id,
+        'drama_id' => $drama->id,
+        'status' => 'completed',
+    ]);
+    LibraryEntry::create([
+        'user_id' => $otherUser->id,
+        'drama_id' => $drama->id,
+        'status' => 'watching',
+    ]);
+
+    $this->actingAs($user);
+
+    // Before deletion, actor shows 1 drama
+    $this->get(route('actors.show', $actor))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('actor.dramas', 1)
+            ->where('actor.dramasCount', 1)
+        );
+
+    // User deletes the drama from their library (drama row stays because $otherUser still has it)
+    $this->delete(route('dramas.destroy', $drama))->assertRedirect(route('library.index'));
+    expect(Drama::find($drama->id))->not->toBeNull();
+
+    // User's actor index, actor profile, and dashboard must no longer include the deleted drama
+    $this->get(route('actors.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('actors.0.dramasCount', 0)
+            ->has('actors.0.dramas', 0)
+        );
+
+    $this->get(route('actors.show', $actor))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('actor.dramasCount', 0)
+            ->has('actor.dramas', 0)
+        );
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('favoriteActors.0.notableDrama', null)
+            ->where('favoriteActors.0.role', null)
+        );
+
+    // Other user still sees the drama on the actor profile
+    $this->actingAs($otherUser);
+    $this->get(route('actors.show', $actor))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('actor.dramasCount', 1)
+            ->has('actor.dramas', 1)
+        );
+});

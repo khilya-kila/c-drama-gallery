@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\MediaHelper;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -106,5 +107,13 @@ class Drama extends Model
     public function bannerUrl(): ?string
     {
         return MediaHelper::url($this->banner_path);
+    }
+
+    /**
+     * Scope dramas to those present in the given user's library.
+     */
+    public function scopeInUserLibrary(Builder $query, int $userId): void
+    {
+        $query->whereHas('libraryEntries', fn (Builder $q) => $q->where('user_id', $userId));
     }
 }

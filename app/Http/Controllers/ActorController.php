@@ -18,10 +18,11 @@ class ActorController extends Controller
     {
         $user = $request->user();
         $favoriteIds = $user->favoriteActors()->pluck('actors.id');
+        $inLibrary = fn ($query) => $query->inUserLibrary($user->id);
 
         $actors = Actor::query()
-            ->withCount('dramas')
-            ->with('dramas')
+            ->withCount(['dramas' => $inLibrary])
+            ->with(['dramas' => $inLibrary])
             ->orderBy('name')
             ->get()
             ->map(fn (Actor $actor) => DiaryPresenter::actor($actor, $favoriteIds, withDramas: true))
@@ -36,7 +37,9 @@ class ActorController extends Controller
     {
         $user = $request->user();
         $favoriteIds = $user->favoriteActors()->pluck('actors.id');
-        $actor->load('dramas');
+        $actor->load([
+            'dramas' => fn ($query) => $query->inUserLibrary($user->id),
+        ]);
 
         return Inertia::render('actors/Show', [
             'actor' => DiaryPresenter::actor($actor, $favoriteIds, withDramas: true),

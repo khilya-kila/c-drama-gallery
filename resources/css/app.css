@@ -84,6 +84,7 @@
 }
 
 :root {
+    color-scheme: light;
     /* Light Mode: Warm Cream, Blush Pink, Dusty Rose */
     --background: #faf4f0;
     --foreground: #3b262b;
@@ -155,6 +156,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     /* Dark Mode: Deep Plum, Muted Rose, Warm Ivory */
     --background: #160e14;
     --foreground: #f6ece7;

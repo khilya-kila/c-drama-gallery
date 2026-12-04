@@ -120,23 +120,19 @@ const confirmDelete = () => {
 
     deleting.value = true;
     const target = deleteTarget.value;
-    const force = (target.dramasCount ?? 0) > 0;
 
-    router.delete(
-        destroySetting(target.id, { query: force ? { force: 1 } : {} }).url,
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                deleteTarget.value = null;
-            },
-            onError: () => {
-                toast.error('Could not delete setting.');
-            },
-            onFinish: () => {
-                deleting.value = false;
-            },
+    router.delete(destroySetting(target.id, { query: { force: 1 } }).url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteTarget.value = null;
         },
-    );
+        onError: (errors) => {
+            toast.error(errors.setting ?? 'Could not delete setting.');
+        },
+        onFinish: () => {
+            deleting.value = false;
+        },
+    });
 };
 </script>
 

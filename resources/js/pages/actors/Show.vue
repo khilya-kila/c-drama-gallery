@@ -14,6 +14,7 @@ import { reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
+import BirthDateInput from '@/components/BirthDateInput.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import InputError from '@/components/InputError.vue';
 import {
@@ -389,11 +390,8 @@ const confirmDelete = () => {
                             <label class="text-xs font-medium">
                                 Birth Date
                             </label>
-                            <input
-                                v-model="form.birth_date"
-                                type="date"
-                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm"
-                            />
+                            <BirthDateInput v-model="form.birth_date" />
+                            <InputError :message="errors.birth_date" />
                         </div>
                     </div>
 
