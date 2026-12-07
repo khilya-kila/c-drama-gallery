@@ -1,8 +1,8 @@
-# C-Drama Diary ♡
+# C-Drama Gallery ♡
 
 ## 1. Project Overview
 
-C-Drama Diary is a personal Chinese drama
+C-Drama Gallery is a personal Chinese drama
 collection, tracker, and visual journal.
 
 The application allows users to:

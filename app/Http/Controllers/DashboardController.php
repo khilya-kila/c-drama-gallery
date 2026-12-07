@@ -46,13 +46,13 @@ class DashboardController extends Controller
                     'eyebrow' => $eyebrow,
                     'title' => $drama->english_title,
                     'chineseTitle' => $drama->chinese_title ?: $drama->original_title,
-                    'subtitle' => $drama->synopsis ?: ($entry->personal_notes ?: 'Record, review, and revisit every story in your personal C-Drama diary.'),
+                    'subtitle' => $drama->synopsis ?: ($entry->personal_notes ?: 'Record, review, and revisit every story in your personal C-Drama gallery.'),
                     'quote' => $entry->personal_notes ? "“{$entry->personal_notes}”" : '“Good dramas, good mood.”',
                     'quoteCaption' => $drama->total_episodes
                         ? ($entry->status === 'watching'
                             ? "Episode {$entry->watched_episodes} of {$drama->total_episodes}"
                             : "{$drama->total_episodes} episodes")
-                        : 'Personal C-Drama Diary',
+                        : 'Personal C-Drama Gallery',
                     'imageUrl' => $drama->bannerUrl() ?: $drama->posterUrl(),
                     'imageAlt' => "{$drama->english_title} spotlight",
                     'status' => $entry->status,
@@ -65,8 +65,8 @@ class DashboardController extends Controller
         if (count($spotlights) === 0) {
             $spotlights = [[
                 'id' => 0,
-                'eyebrow' => 'Personal C-Drama Diary',
-                'title' => 'C-Drama Diary ♡',
+                'eyebrow' => 'Personal C-Drama Gallery',
+                'title' => 'C-Drama Gallery ♡',
                 'chineseTitle' => '记录每一部心动的剧',
                 'subtitle' => 'Record. Review. Rewatch. Start by adding your first Chinese drama to My Library.',
                 'quote' => '“Good dramas, good mood.”',
@@ -149,7 +149,7 @@ class DashboardController extends Controller
                 'id' => 0,
                 'chineseLine' => '慢下来，才能听见风的声音。',
                 'englishLine' => 'Save your favorite lines in Quotes & OST to see them appear here.',
-                'dramaTitle' => 'C-Drama Diary',
+                'dramaTitle' => 'C-Drama Gallery',
                 'speaker' => 'Welcome Note',
             ]];
         }

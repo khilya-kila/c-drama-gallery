@@ -232,7 +232,7 @@ const clearSearch = () => {
                 v-else
                 class="font-editorial truncate text-lg font-semibold text-foreground sm:hidden"
             >
-                C-Drama Diary
+                C-Drama Gallery
             </span>
         </div>
 
@@ -290,7 +290,7 @@ const clearSearch = () => {
                         class="flex items-center justify-center gap-2 px-4 py-6 text-xs text-muted-foreground"
                     >
                         <Loader2 class="size-4 animate-spin text-primary" />
-                        <span>Searching your C-Drama diary...</span>
+                        <span>Searching your C-Drama gallery...</span>
                     </div>
 
                     <div

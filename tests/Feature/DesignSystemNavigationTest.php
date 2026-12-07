@@ -3,7 +3,7 @@
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('guests are redirected from C-Drama Diary pages to login', function (string $routeName) {
+test('guests are redirected from C-Drama Gallery pages to login', function (string $routeName) {
     $response = $this->get(route($routeName));
     $response->assertRedirect(route('login'));
 })->with([
@@ -16,7 +16,7 @@ test('guests are redirected from C-Drama Diary pages to login', function (string
     'statistics.index',
 ]);
 
-test('authenticated users can render C-Drama Diary UI pages', function (string $routeName, string $component) {
+test('authenticated users can render C-Drama Gallery UI pages', function (string $routeName, string $component) {
     $user = User::factory()->create();
     $this->actingAs($user);
 

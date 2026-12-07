@@ -11,7 +11,7 @@ export const heroSpotlights: HeroSpotlight[] = [
     {
         id: 1,
         eyebrow: 'Featured Spotlight',
-        title: 'C-Drama Diary ♡',
+        title: 'C-Drama Gallery ♡',
         chineseTitle: '记录每一部心动的剧',
         subtitle:
             'Record. Review. Rewatch. Keep every lantern-lit scene, tender quote, and favorite soundtrack close.',

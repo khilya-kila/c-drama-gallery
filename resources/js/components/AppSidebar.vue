@@ -129,7 +129,7 @@ const checkActive = (item: SidebarNavItem): boolean => {
                                     <span
                                         class="font-editorial text-xl leading-none font-semibold tracking-tight text-sidebar-foreground"
                                     >
-                                        C-Drama Diary
+                                        C-Drama Gallery
                                     </span>
                                     <span
                                         class="mt-1 text-[11px] leading-tight text-muted-foreground italic"

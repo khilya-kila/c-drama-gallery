@@ -34,7 +34,7 @@ defineProps<Props>();
                         class="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-card/80 px-3 py-1 text-xs font-medium text-primary"
                     >
                         <component :is="icon" class="size-3.5" />
-                        <span>C-Drama Diary Module</span>
+                        <span>C-Drama Gallery Module</span>
                     </div>
                     <h1
                         class="font-editorial text-3xl font-semibold text-foreground sm:text-4xl"
