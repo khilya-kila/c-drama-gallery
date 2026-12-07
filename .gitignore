@@ -43,3 +43,11 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Local development environment
+/.env.dev
+/.env.dev-db
+/.env.docker
+
+# Docker build logs
+/docker-build.log
