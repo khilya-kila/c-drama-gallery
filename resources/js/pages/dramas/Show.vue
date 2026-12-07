@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import ActorAvatar from '@/components/ActorAvatar.vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
@@ -461,22 +462,13 @@ const confirmDelete = () => {
                             :href="actorsIndex()"
                             class="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/60 p-3 transition hover:border-primary/40 hover:bg-secondary/40"
                         >
-                            <div
-                                class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/25 bg-secondary"
-                            >
-                                <img
-                                    v-if="member.avatarUrl"
-                                    :src="member.avatarUrl"
-                                    :alt="member.name"
-                                    class="size-full object-cover"
-                                />
-                                <span
-                                    v-else
-                                    class="font-editorial text-sm font-semibold text-secondary-foreground"
-                                >
-                                    {{ member.name.slice(0, 2).toUpperCase() }}
-                                </span>
-                            </div>
+                            <ActorAvatar
+                                :src="member.avatarUrl"
+                                :alt="member.name"
+                                :position="member.avatarPosition"
+                                class="size-12 border border-primary/25"
+                                fallback-class="text-sm"
+                            />
                             <div class="min-w-0 flex-1">
                                 <p
                                     class="truncate text-sm font-semibold text-foreground"

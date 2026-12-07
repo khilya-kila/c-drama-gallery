@@ -3,7 +3,6 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Film,
     Heart,
-    ImagePlus,
     Pencil,
     Plus,
     Search,
@@ -13,6 +12,8 @@ import {
 } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import ActorAvatar from '@/components/ActorAvatar.vue';
+import ActorAvatarEditor from '@/components/ActorAvatarEditor.vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import BirthDateInput from '@/components/BirthDateInput.vue';
@@ -27,6 +28,10 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    DEFAULT_AVATAR_POSITION,
+    normalizeAvatarPosition,
+} from '@/lib/avatarPosition';
+import {
     destroy as destroyActor,
     favorite as toggleFavoriteRoute,
     index as actorsIndex,
@@ -34,7 +39,7 @@ import {
     store as storeActor,
     update as updateActor,
 } from '@/routes/actors';
-import type { ActorItem } from '@/types';
+import type { ActorItem, AvatarPosition } from '@/types';
 
 defineOptions({
     layout: {
@@ -66,6 +71,7 @@ const form = reactive({
     is_favorite: false,
     avatar: null as File | null,
     remove_avatar: false,
+    avatar_position: { ...DEFAULT_AVATAR_POSITION } as AvatarPosition,
 });
 
 const filteredActors = computed(() => {
@@ -86,6 +92,12 @@ const filteredActors = computed(() => {
     });
 });
 
+const revokePreviewBlob = () => {
+    if (avatarPreview.value?.startsWith('blob:')) {
+        URL.revokeObjectURL(avatarPreview.value);
+    }
+};
+
 const openCreate = () => {
     editingActor.value = null;
     errors.value = {};
@@ -97,6 +109,8 @@ const openCreate = () => {
     form.is_favorite = false;
     form.avatar = null;
     form.remove_avatar = false;
+    form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
+    revokePreviewBlob();
     avatarPreview.value = null;
     formOpen.value = true;
 };
@@ -112,23 +126,25 @@ const openEdit = (actor: ActorItem) => {
     form.is_favorite = actor.isFavorite;
     form.avatar = null;
     form.remove_avatar = false;
+    form.avatar_position = normalizeAvatarPosition(actor.avatarPosition);
+    revokePreviewBlob();
     avatarPreview.value = actor.avatarUrl ?? null;
     formOpen.value = true;
 };
 
-const handleAvatarChange = (event: Event) => {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    if (!file) {
-        return;
-    }
+const handleAvatarSelect = (file: File) => {
+    revokePreviewBlob();
     form.avatar = file;
     form.remove_avatar = false;
+    form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = URL.createObjectURL(file);
 };
 
 const clearAvatar = () => {
+    revokePreviewBlob();
     form.avatar = null;
     form.remove_avatar = true;
+    form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = null;
 };
 
@@ -147,6 +163,10 @@ const submitForm = () => {
 
     if (form.avatar) {
         payload.avatar = form.avatar;
+    }
+
+    if (avatarPreview.value && !form.remove_avatar) {
+        payload.avatar_position = form.avatar_position;
     }
 
     if (editingActor.value) {
@@ -313,23 +333,13 @@ const confirmDelete = () => {
                 <Link :href="showActor(actor.id)" class="flex flex-col gap-3">
                     <div class="flex items-start justify-between gap-3">
                         <div class="flex items-center gap-3.5">
-                            <div
-                                class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-primary/25 bg-secondary shadow-xs transition-transform duration-300 group-hover:scale-105"
-                            >
-                                <img
-                                    v-if="actor.avatarUrl"
-                                    :src="actor.avatarUrl"
-                                    :alt="actor.name"
-                                    class="size-full object-cover"
-                                    loading="lazy"
-                                />
-                                <span
-                                    v-else
-                                    class="font-editorial text-lg font-semibold text-secondary-foreground"
-                                >
-                                    {{ actor.name.slice(0, 2).toUpperCase() }}
-                                </span>
-                            </div>
+                            <ActorAvatar
+                                :src="actor.avatarUrl"
+                                :alt="actor.name"
+                                :position="actor.avatarPosition"
+                                class="size-16 border-2 border-primary/25 shadow-xs transition-transform duration-300 group-hover:scale-105"
+                                fallback-class="text-lg"
+                            />
 
                             <div class="min-w-0">
                                 <h2
@@ -484,50 +494,14 @@ const confirmDelete = () => {
                 </DialogHeader>
 
                 <form @submit.prevent="submitForm" class="space-y-4">
-                    <!-- Avatar Upload -->
-                    <div
-                        class="flex items-center gap-4 rounded-2xl border border-border/70 bg-background/60 p-3.5"
-                    >
-                        <div
-                            class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted"
-                        >
-                            <img
-                                v-if="avatarPreview"
-                                :src="avatarPreview"
-                                alt="Avatar preview"
-                                class="size-full object-cover"
-                            />
-                            <ImagePlus
-                                v-else
-                                class="size-5 text-muted-foreground"
-                            />
-                        </div>
-                        <div class="flex flex-1 flex-wrap items-center gap-2">
-                            <label class="cursor-pointer">
-                                <span
-                                    class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary/40"
-                                >
-                                    <ImagePlus class="size-3.5 text-primary" />
-                                    <span>Upload Portrait</span>
-                                </span>
-                                <input
-                                    type="file"
-                                    accept="image/*"
-                                    class="sr-only"
-                                    @change="handleAvatarChange"
-                                />
-                            </label>
-                            <button
-                                v-if="avatarPreview"
-                                type="button"
-                                @click="clearAvatar"
-                                class="cursor-pointer text-xs text-destructive hover:underline"
-                            >
-                                Remove
-                            </button>
-                        </div>
-                    </div>
-                    <InputError :message="errors.avatar" />
+                    <!-- Avatar Upload & Framing -->
+                    <ActorAvatarEditor
+                        v-model="form.avatar_position"
+                        :preview-url="avatarPreview"
+                        :error="errors.avatar || errors['avatar_position.zoom']"
+                        @select-file="handleAvatarSelect"
+                        @remove="clearAvatar"
+                    />
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="space-y-1">

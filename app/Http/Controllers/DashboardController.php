@@ -122,6 +122,7 @@ class DashboardController extends Controller
                     'role' => $actor->dramas->first()?->pivot?->character_name,
                     'notableDrama' => $actor->dramas->first()?->english_title,
                     'avatarUrl' => $actor->avatarUrl(),
+                    'avatarPosition' => $actor->avatarPosition(),
                 ];
             })
             ->values();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
+import ActorAvatar from '@/components/ActorAvatar.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import { index as actorsIndex } from '@/routes/actors';
 import type { FavoriteActorPreview } from '@/types';
@@ -34,23 +35,14 @@ defineProps<Props>();
                 :href="actorsIndex()"
                 class="group flex flex-col items-center gap-1.5 rounded-xl p-1 transition hover:bg-secondary/60"
             >
-                <div
-                    class="relative size-14 overflow-hidden rounded-full border-2 border-primary/25 bg-secondary shadow-xs transition duration-300 group-hover:scale-105 group-hover:border-primary/60"
-                >
-                    <img
-                        v-if="actor.avatarUrl"
-                        :src="actor.avatarUrl"
-                        :alt="actor.name"
-                        class="size-full object-cover"
-                        loading="lazy"
-                    />
-                    <span
-                        v-else
-                        class="font-editorial flex size-full items-center justify-center text-sm font-semibold text-secondary-foreground"
-                    >
-                        {{ actor.initials }}
-                    </span>
-                </div>
+                <ActorAvatar
+                    :src="actor.avatarUrl"
+                    :alt="actor.name"
+                    :fallback="actor.initials"
+                    :position="actor.avatarPosition"
+                    class="relative size-14 border-2 border-primary/25 shadow-xs transition duration-300 group-hover:scale-105 group-hover:border-primary/60"
+                    fallback-class="text-sm"
+                />
                 <div class="min-w-0">
                     <p
                         class="line-clamp-1 text-xs font-medium text-foreground group-hover:text-primary"

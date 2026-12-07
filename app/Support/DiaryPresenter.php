@@ -70,6 +70,7 @@ class DiaryPresenter
             'name' => $actor->name,
             'chineseName' => $actor->chinese_name,
             'avatarUrl' => $actor->avatarUrl(),
+            'avatarPosition' => $actor->avatarPosition(),
             'nationality' => $actor->nationality,
             'birthDate' => $actor->birth_date?->format('Y-m-d'),
             'bio' => $actor->bio,
@@ -109,6 +110,7 @@ class DiaryPresenter
                 'name' => $actor->name,
                 'chineseName' => $actor->chinese_name,
                 'avatarUrl' => $actor->avatarUrl(),
+                'avatarPosition' => $actor->avatarPosition(),
                 'characterName' => $actor->pivot?->character_name,
                 'roleType' => $actor->pivot?->role_type ?? 'lead',
             ])->values()->all()

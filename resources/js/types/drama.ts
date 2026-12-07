@@ -35,11 +35,18 @@ export type GenreItem = {
     dramasCount?: number | null;
 };
 
+export type AvatarPosition = {
+    x: number;
+    y: number;
+    zoom: number;
+};
+
 export type CastMemberItem = {
     id: number;
     name: string;
     chineseName?: string | null;
     avatarUrl?: string | null;
+    avatarPosition?: AvatarPosition | null;
     characterName?: string | null;
     roleType?: string | null;
 };
@@ -49,6 +56,7 @@ export type ActorItem = {
     name: string;
     chineseName?: string | null;
     avatarUrl?: string | null;
+    avatarPosition?: AvatarPosition | null;
     nationality?: string | null;
     birthDate?: string | null;
     bio?: string | null;
@@ -181,6 +189,7 @@ export type FavoriteActorPreview = {
     role?: string | null;
     notableDrama?: string | null;
     avatarUrl?: string | null;
+    avatarPosition?: AvatarPosition | null;
 };
 
 export type DailyQuote = {

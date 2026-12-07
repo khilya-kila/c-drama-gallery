@@ -54,12 +54,16 @@ class ActorController extends Controller
         $avatarPath = $request->hasFile('avatar')
             ? MediaHelper::storeUploaded($request->file('avatar'), 'actors')
             : null;
+        $avatarPosition = $avatarPath
+            ? Actor::normalizeAvatarPosition($validated['avatar_position'] ?? null)
+            : null;
 
         $actor = Actor::create([
             'created_by_user_id' => $user->id,
             'name' => $validated['name'],
             'chinese_name' => $validated['chinese_name'] ?? null,
             'avatar_path' => $avatarPath,
+            'avatar_position' => $avatarPosition,
             'nationality' => $validated['nationality'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'bio' => $validated['bio'] ?? null,
@@ -83,19 +87,26 @@ class ActorController extends Controller
         $validated = $request->validated();
 
         $avatarPath = $actor->avatar_path;
+        $avatarPosition = $actor->avatar_position;
+
         if ($request->boolean('remove_avatar')) {
             MediaHelper::deleteStored($avatarPath);
             $avatarPath = null;
+            $avatarPosition = null;
         }
         if ($request->hasFile('avatar')) {
             MediaHelper::deleteStored($avatarPath);
             $avatarPath = MediaHelper::storeUploaded($request->file('avatar'), 'actors');
+            $avatarPosition = Actor::normalizeAvatarPosition($validated['avatar_position'] ?? null);
+        } elseif ($avatarPath && array_key_exists('avatar_position', $validated)) {
+            $avatarPosition = Actor::normalizeAvatarPosition($validated['avatar_position']);
         }
 
         $actor->update([
             'name' => $validated['name'],
             'chinese_name' => $validated['chinese_name'] ?? null,
             'avatar_path' => $avatarPath,
+            'avatar_position' => $avatarPosition,
             'nationality' => $validated['nationality'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'bio' => $validated['bio'] ?? null,

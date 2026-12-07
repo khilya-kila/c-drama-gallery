@@ -293,3 +293,92 @@ test('deleted library dramas no longer appear on actor profiles or counts when a
             ->has('actor.dramas', 1)
         );
 });
+
+test('user can set, update, and reset actor avatar framing position', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $avatar = UploadedFile::fake()->image('zhao-lusi.jpg', 400, 600);
+
+    $this->post(route('actors.store'), [
+        'name' => 'Zhao Lusi',
+        'chinese_name' => '赵露思',
+        'avatar' => $avatar,
+        'avatar_position' => ['x' => 42.5, 'y' => 24, 'zoom' => 1.5],
+        'is_favorite' => true,
+    ])->assertRedirect();
+
+    $actor = Actor::where('name', 'Zhao Lusi')->firstOrFail();
+    expect($actor->avatar_path)->not->toBeNull();
+    expect($actor->avatarPosition())->toBe([
+        'x' => 42.5,
+        'y' => 24.0,
+        'zoom' => 1.5,
+    ]);
+
+    $drama = Drama::create(['english_title' => 'Hidden Love', 'setting' => 'Modern']);
+    $drama->actors()->attach($actor->id, ['character_name' => 'Sang Zhi', 'role_type' => 'lead']);
+    LibraryEntry::create(['user_id' => $user->id, 'drama_id' => $drama->id, 'status' => 'completed']);
+
+    // Update position without re-uploading avatar
+    $this->put(route('actors.update', $actor), [
+        'name' => 'Zhao Lusi',
+        'chinese_name' => '赵露思',
+        'is_favorite' => true,
+        'avatar_position' => ['x' => 60, 'y' => 18.25, 'zoom' => 2.1],
+    ])->assertRedirect();
+
+    $actor->refresh();
+    expect($actor->avatarPosition())->toBe([
+        'x' => 60.0,
+        'y' => 18.25,
+        'zoom' => 2.1,
+    ]);
+
+    $this->get(route('actors.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('actors.0.avatarPosition', ['x' => 60, 'y' => 18.25, 'zoom' => 2.1])
+        );
+
+    $this->get(route('actors.show', $actor))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('actor.avatarPosition', ['x' => 60, 'y' => 18.25, 'zoom' => 2.1])
+        );
+
+    $this->get(route('dramas.show', $drama))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('drama.cast.0.avatarPosition', ['x' => 60, 'y' => 18.25, 'zoom' => 2.1])
+        );
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('favoriteActors.0.avatarPosition', ['x' => 60, 'y' => 18.25, 'zoom' => 2.1])
+        );
+
+    // Invalid position bounds fail validation
+    $this->put(route('actors.update', $actor), [
+        'name' => 'Zhao Lusi',
+        'avatar_position' => ['x' => 120, 'y' => -5, 'zoom' => 4],
+    ])->assertSessionHasErrors([
+        'avatar_position.x',
+        'avatar_position.y',
+        'avatar_position.zoom',
+    ]);
+
+    // Removing avatar resets avatar_position to null (default when presented)
+    $this->put(route('actors.update', $actor), [
+        'name' => 'Zhao Lusi',
+        'remove_avatar' => true,
+    ])->assertRedirect();
+
+    $actor->refresh();
+    expect($actor->avatar_path)->toBeNull();
+    expect($actor->avatar_position)->toBeNull();
+    expect($actor->avatarPosition())->toBe(['x' => 50.0, 'y' => 50.0, 'zoom' => 1.0]);
+});

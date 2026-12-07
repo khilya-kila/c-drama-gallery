@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Actor;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreActorRequest extends FormRequest
@@ -28,6 +29,7 @@ class StoreActorRequest extends FormRequest
             'name' => ['required', 'string', 'max:160'],
             'chinese_name' => ['nullable', 'string', 'max:160'],
             'avatar' => ['nullable', 'image', 'max:4096'],
+            ...Actor::avatarPositionRules(),
             'nationality' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date'],
             'bio' => ['nullable', 'string', 'max:3000'],
