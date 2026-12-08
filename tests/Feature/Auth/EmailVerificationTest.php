@@ -107,3 +107,38 @@ test('already verified user visiting verification link is redirected without fir
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
 });
+
+test('email can be verified behind a https reverse proxy', function () {
+    $user = User::factory()->unverified()->create();
+
+    Event::fake();
+
+    URL::forceScheme('https');
+    URL::forceRootUrl('https://example.test');
+
+    try {
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)],
+        );
+    } finally {
+        URL::forceScheme(null);
+        URL::forceRootUrl(null);
+    }
+
+    $httpUrlBehindProxy = preg_replace('/^https:/', 'http:', $verificationUrl);
+
+    $response = $this->actingAs($user)
+        ->withServerVariables([
+            'REMOTE_ADDR' => '172.18.0.1',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_HOST' => 'example.test',
+            'HTTP_X_FORWARDED_PORT' => '443',
+        ])
+        ->get($httpUrlBehindProxy);
+
+    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    Event::assertDispatched(Verified::class);
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+});
