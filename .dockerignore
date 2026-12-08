@@ -11,7 +11,13 @@ storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 
+public/hot
+public/fonts-manifest.dev.json
+public/build
+public/storage
+
 docker-data
+docker-build.log
 
 # Database backups
 *.sql

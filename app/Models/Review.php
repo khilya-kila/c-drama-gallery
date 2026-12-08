@@ -3,12 +3,27 @@
 namespace App\Models;
 
 use App\Support\MediaHelper;
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property int $drama_id
+ * @property string $headline
+ * @property string $content
+ * @property string|null $mood_tag
+ * @property Carbon|null $entry_date
+ * @property list<string>|null $stills
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Review extends Model
 {
+    /** @use HasFactory<Factory<self>> */
     use HasFactory;
 
     protected $fillable = [
@@ -21,6 +36,9 @@ class Review extends Model
         'stills',
     ];
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -29,11 +47,17 @@ class Review extends Model
         ];
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<Drama, $this>
+     */
     public function drama(): BelongsTo
     {
         return $this->belongsTo(Drama::class);
@@ -44,10 +68,11 @@ class Review extends Model
      */
     public function stillUrls(): array
     {
-        return collect($this->stills ?? [])
-            ->map(fn (?string $path) => MediaHelper::url($path))
-            ->filter()
-            ->values()
-            ->all();
+        return array_values(
+            collect($this->stills ?? [])
+                ->map(fn (?string $path) => MediaHelper::url($path))
+                ->filter(fn (?string $url): bool => $url !== null)
+                ->all(),
+        );
     }
 }

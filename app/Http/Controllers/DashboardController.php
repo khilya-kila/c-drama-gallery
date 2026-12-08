@@ -138,7 +138,7 @@ class DashboardController extends Controller
                 'id' => $quote->id,
                 'chineseLine' => $quote->chinese_line,
                 'englishLine' => $quote->english_line,
-                'dramaTitle' => $quote->drama?->english_title ?? 'Personal Archive',
+                'dramaTitle' => $quote->drama->english_title ?? 'Personal Archive',
                 'speaker' => $quote->speaker ?? 'Diary Note',
             ])
             ->values()

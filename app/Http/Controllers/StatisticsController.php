@@ -90,7 +90,7 @@ class StatisticsController extends Controller
                 ->map(fn (int $count, string $name) => ['name' => $name, 'count' => $count])
                 ->values(),
             'yearBreakdown' => collect($yearMap)
-                ->map(fn (int $count, string $year) => ['year' => $year, 'count' => $count])
+                ->map(fn (int $count, int|string $year) => ['year' => (string) $year, 'count' => $count])
                 ->values(),
         ]);
     }

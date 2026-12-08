@@ -112,7 +112,7 @@ class DiaryPresenter
                 'avatarUrl' => $actor->avatarUrl(),
                 'avatarPosition' => $actor->avatarPosition(),
                 'characterName' => $actor->pivot?->character_name,
-                'roleType' => $actor->pivot?->role_type ?? 'lead',
+                'roleType' => $actor->pivot->role_type ?? 'lead',
             ])->values()->all()
             : [];
 
@@ -167,7 +167,7 @@ class DiaryPresenter
         return [
             'id' => $review->id,
             'dramaId' => $review->drama_id,
-            'dramaTitle' => $drama?->english_title ?? 'Unknown Drama',
+            'dramaTitle' => $drama->english_title ?? 'Unknown Drama',
             'chineseTitle' => $drama?->chinese_title ?: $drama?->original_title,
             'status' => $entryStatus ?? 'completed',
             'posterUrl' => $drama?->posterUrl(),

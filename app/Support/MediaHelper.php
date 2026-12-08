@@ -23,7 +23,13 @@ class MediaHelper
 
     public static function storeUploaded(UploadedFile $file, string $directory): string
     {
-        return $file->store($directory, 'public');
+        $path = $file->store($directory, 'public');
+
+        if ($path === false) {
+            throw new \RuntimeException("Failed to store uploaded file in [{$directory}].");
+        }
+
+        return $path;
     }
 
     public static function deleteStored(?string $path): void
