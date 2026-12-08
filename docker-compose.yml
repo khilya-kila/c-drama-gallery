@@ -32,6 +32,15 @@ services:
             CACHE_STORE: database
             QUEUE_CONNECTION: database
 
+            MAIL_MAILER: ${MAIL_MAILER:-log}
+            MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+            MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+            MAIL_PORT: ${MAIL_PORT:-587}
+            MAIL_USERNAME: ${MAIL_USERNAME:-}
+            MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+            MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+            MAIL_FROM_NAME: ${MAIL_FROM_NAME:-C-Drama Gallery}
+
         volumes:
             - ./storage/app/public:/var/www/html/storage/app/public
 
@@ -52,7 +61,6 @@ services:
 
         volumes:
             - /home/kila/docker-data/cdg-gallery-db:/var/lib/mysql
-            - /mnt/datawin/c_drama_gallery_backup.sql:/docker-entrypoint-initdb.d/01-backup.sql:ro
 
         healthcheck:
             test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']

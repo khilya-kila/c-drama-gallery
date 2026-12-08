@@ -46,6 +46,7 @@ WORKDIR /app
 ARG APP_URL=http://localhost:8000
 
 COPY . .
+RUN rm -f public/hot public/fonts-manifest.dev.json
 
 # PHP dependencies
 RUN composer install \
@@ -97,6 +98,7 @@ WORKDIR /var/www/html
 
 # Copy Laravel source
 COPY . .
+RUN rm -f public/hot public/fonts-manifest.dev.json
 
 # Install PHP dependencies
 RUN composer install \
