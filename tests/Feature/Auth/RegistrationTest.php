@@ -23,3 +23,27 @@ test('new users can register', function () {
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
 });
+
+test('new users can register with a 6-character password', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => 'Six Char User',
+        'email' => 'sixchar@example.com',
+        'password' => 'abc123',
+        'password_confirmation' => 'abc123',
+    ]);
+
+    $this->assertAuthenticated();
+    $response->assertRedirect(route('dashboard', absolute: false));
+});
+
+test('registration rejects passwords shorter than 6 characters', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => 'Short Pass User',
+        'email' => 'shortpass@example.com',
+        'password' => 'abc12',
+        'password_confirmation' => 'abc12',
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors('password');
+});
