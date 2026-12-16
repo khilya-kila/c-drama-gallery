@@ -215,9 +215,40 @@ test('actors and reviews CRUD work and isolate per user', function () {
 
     $review = Review::firstOrFail();
 
-    // Other user cannot edit or delete user's review
+    // Owner can view review detail page
+    $this->get(route('reviews.show', $review))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('reviews/Show')
+            ->where('review.id', $review->id)
+            ->where('review.headline', 'Crimson eclipse')
+            ->where('review.dramaTitle', 'Till the End of the Moon')
+        );
+
+    // Other user cannot view or delete user's review
     $this->actingAs($other);
+    $this->get(route('reviews.show', $review))->assertForbidden();
     $this->delete(route('reviews.destroy', $review))->assertForbidden();
+});
+
+test('library status filter activates plan_to_watch queue from query string', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $watchingDrama = Drama::create(['english_title' => 'Currently Watching Story']);
+    $queuedDrama = Drama::create(['english_title' => 'Queued Story']);
+
+    LibraryEntry::create(['user_id' => $user->id, 'drama_id' => $watchingDrama->id, 'status' => 'watching']);
+    LibraryEntry::create(['user_id' => $user->id, 'drama_id' => $queuedDrama->id, 'status' => 'plan_to_watch']);
+
+    $this->get(route('library.index', ['status' => 'plan_to_watch']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Library')
+            ->where('filters.status', 'plan_to_watch')
+            ->has('dramas', 1)
+            ->where('dramas.0.title', 'Queued Story')
+        );
 });
 
 test('deleted library dramas no longer appear on actor profiles or counts when another user still keeps the drama', function () {

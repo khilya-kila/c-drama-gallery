@@ -3,7 +3,6 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BarChart3,
     BookOpenText,
-    Clapperboard,
     Heart,
     Home,
     LibraryBig,
@@ -13,6 +12,7 @@ import {
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import NavUser from '@/components/NavUser.vue';
 import {
     Sidebar,
@@ -118,11 +118,9 @@ const checkActive = (item: SidebarNavItem): boolean => {
                             class="flex flex-col items-start gap-1.5"
                         >
                             <div class="flex items-center gap-2.5">
-                                <div
-                                    class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-xs ring-1 ring-primary/20"
-                                >
-                                    <Clapperboard class="size-4.5" />
-                                </div>
+                                <AppLogoIcon
+                                    class="size-9 shrink-0 rounded-xl shadow-xs ring-1 ring-primary/20"
+                                />
                                 <div
                                     class="grid text-left group-data-[collapsible=icon]:hidden"
                                 >

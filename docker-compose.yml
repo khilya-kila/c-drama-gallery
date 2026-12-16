@@ -5,6 +5,7 @@ services:
             dockerfile: Dockerfile
             args:
                 APP_URL: ${APP_URL}
+                APP_NAME: C-Drama Gallery
 
         container_name: cdg-app
         restart: unless-stopped
@@ -13,7 +14,7 @@ services:
             - '8080:80'
 
         environment:
-            APP_NAME: C-Drama-Gallery
+            APP_NAME: C-Drama Gallery
             APP_ENV: production
             APP_DEBUG: 'false'
             APP_URL: ${APP_URL}

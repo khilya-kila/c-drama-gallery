@@ -32,7 +32,7 @@ defineEmits<{
             </div>
 
             <Link
-                :href="libraryIndex()"
+                :href="libraryIndex({ query: { status: 'plan_to_watch' } })"
                 class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
                 <span>Queue</span>

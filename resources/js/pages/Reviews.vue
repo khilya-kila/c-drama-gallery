@@ -30,6 +30,7 @@ import { index as libraryIndex } from '@/routes/library';
 import {
     destroy as destroyReview,
     index as reviewsIndex,
+    show as showReview,
     store as storeReview,
     update as updateReview,
 } from '@/routes/reviews';
@@ -556,13 +557,21 @@ const confirmDelete = () => {
                 </div>
 
                 <DialogFooter class="flex-wrap justify-between gap-2 pt-3">
-                    <Link
-                        v-if="detailReview.dramaId"
-                        :href="showDrama(detailReview.dramaId)"
-                        class="text-xs font-medium text-primary hover:underline"
-                    >
-                        Open Drama Page →
-                    </Link>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <Link
+                            :href="showReview(detailReview.id)"
+                            class="text-xs font-medium text-primary hover:underline"
+                        >
+                            Open Review Page →
+                        </Link>
+                        <Link
+                            v-if="detailReview.dramaId"
+                            :href="showDrama(detailReview.dramaId)"
+                            class="text-xs font-medium text-muted-foreground hover:text-primary hover:underline"
+                        >
+                            Open Drama Page →
+                        </Link>
+                    </div>
                     <div class="flex items-center gap-2">
                         <BaseButton
                             variant="secondary"

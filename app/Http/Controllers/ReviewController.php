@@ -49,6 +49,34 @@ class ReviewController extends Controller
         ]);
     }
 
+    public function show(Request $request, Review $review): Response
+    {
+        $user = $request->user();
+        abort_unless($review->user_id === $user->id, 403);
+
+        $review->load([
+            'drama.genres',
+            'drama.libraryEntries' => fn ($q) => $q->where('user_id', $user->id),
+        ]);
+
+        $dramas = LibraryEntry::query()
+            ->where('user_id', $user->id)
+            ->with('drama')
+            ->get()
+            ->map(fn (LibraryEntry $entry) => [
+                'id' => $entry->drama->id,
+                'title' => $entry->drama->english_title,
+                'chineseTitle' => $entry->drama->chinese_title ?: $entry->drama->original_title,
+            ])
+            ->sortBy('title')
+            ->values();
+
+        return Inertia::render('reviews/Show', [
+            'review' => DiaryPresenter::review($review),
+            'dramas' => $dramas,
+        ]);
+    }
+
     public function store(StoreReviewRequest $request): RedirectResponse
     {
         $user = $request->user();
@@ -128,6 +156,6 @@ class ReviewController extends Controller
             'message' => 'Deleted review.',
         ]);
 
-        return back();
+        return to_route('reviews.index');
     }
 }

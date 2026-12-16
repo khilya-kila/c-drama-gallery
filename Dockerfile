@@ -44,6 +44,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 WORKDIR /app
 
 ARG APP_URL=http://localhost:8000
+ARG APP_NAME="C-Drama Gallery"
 
 COPY . .
 RUN rm -f public/hot public/fonts-manifest.dev.json
@@ -61,7 +62,7 @@ RUN APP_URL=${APP_URL} php artisan wayfinder:generate --with-form
 # Build Vue + Vite
 RUN npm ci
 
-RUN APP_URL=${APP_URL} npm run build
+RUN APP_URL=${APP_URL} VITE_APP_NAME="${APP_NAME}" npm run build
 
 # ==========================================
 # PRODUCTION: PHP 8.4 + APACHE
