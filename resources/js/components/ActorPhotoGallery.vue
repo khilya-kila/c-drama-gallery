@@ -22,6 +22,7 @@ import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -30,6 +31,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import {
     detectFileMediaType,
     detectInitialLayoutSize,
@@ -123,6 +125,7 @@ const addLinkError = ref('');
 const editingPhoto = ref<ActorPhotoItem | null>(null);
 const editProcessing = ref(false);
 const editErrors = ref<Record<string, string>>({});
+const initialEditSnapshot = ref('');
 const editForm = reactive({
     file: null as File | null,
     url: '',
@@ -131,6 +134,29 @@ const editForm = reactive({
     caption: '',
     layoutSize: 'portrait' as ActorPhotoLayoutSize,
 });
+
+const serializeEditForm = (): string =>
+    JSON.stringify({
+        file: editForm.file
+            ? `${editForm.file.name}:${editForm.file.size}:${editForm.file.lastModified}`
+            : null,
+        url: editForm.url.trim(),
+        mediaType: editForm.mediaType,
+        caption: editForm.caption,
+        layoutSize: editForm.layoutSize,
+    });
+
+const isAddDirty = computed(
+    () =>
+        addOpen.value &&
+        (pendingPhotos.value.length > 0 || addLinkInput.value.trim() !== ''),
+);
+
+const isEditDirty = computed(
+    () =>
+        editingPhoto.value !== null &&
+        serializeEditForm() !== initialEditSnapshot.value,
+);
 
 const deleteTarget = ref<ActorPhotoItem | null>(null);
 const deleting = ref(false);
@@ -358,8 +384,23 @@ const removePendingPhoto = (index: number) => {
     pendingPhotos.value.splice(index, 1);
 };
 
-const submitAddPhotos = () => {
+const submitAddPhotos = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
+    if (addLinkInput.value.trim() !== '') {
+        addPendingLink();
+        if (addLinkError.value) {
+            guardCallbacks?.onFailed();
+            return;
+        }
+    }
+
     if (pendingPhotos.value.length === 0) {
+        addErrors.value = {
+            photos: 'Please choose at least one file or add a valid media link.',
+        };
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -388,12 +429,19 @@ const submitAddPhotos = () => {
         forceFormData: fileItems.length > 0,
         preserveScroll: true,
         onSuccess: () => {
-            addOpen.value = false;
+            addLinkInput.value = '';
+            addLinkError.value = '';
             revokePendingPreviews();
+            if (guardCallbacks) {
+                guardCallbacks.onSaved();
+            } else {
+                addOpen.value = false;
+            }
         },
         onError: (serverErrors) => {
             addErrors.value = serverErrors;
             toast.error('Please check the selected files or links.');
+            guardCallbacks?.onFailed();
         },
         onFinish: () => {
             addProcessing.value = false;
@@ -411,6 +459,7 @@ const openEditPhoto = (photo: ActorPhotoItem) => {
     editForm.mediaType = photo.mediaType;
     editForm.caption = photo.caption ?? '';
     editForm.layoutSize = photo.layoutSize ?? 'portrait';
+    initialEditSnapshot.value = serializeEditForm();
 };
 
 const handleEditFile = (event: Event) => {
@@ -450,8 +499,12 @@ const applyEditUrlPreview = () => {
     });
 };
 
-const submitEditPhoto = () => {
+const submitEditPhoto = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     if (!editingPhoto.value) {
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -482,11 +535,16 @@ const submitEditPhoto = () => {
             preserveScroll: true,
             onSuccess: () => {
                 revokeEditPreview();
-                editingPhoto.value = null;
+                if (guardCallbacks) {
+                    guardCallbacks.onSaved();
+                } else {
+                    editingPhoto.value = null;
+                }
             },
             onError: (serverErrors) => {
                 editErrors.value = serverErrors;
                 toast.error('Could not update gallery item.');
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 editProcessing.value = false;
@@ -494,6 +552,48 @@ const submitEditPhoto = () => {
         },
     );
 };
+
+const {
+    confirmOpen: addUnsavedConfirmOpen,
+    saving: addUnsavedSaving,
+    requestClose: requestCloseAdd,
+    handleDialogOpenChange: handleAddOpenChange,
+    handleInteractOutside: handleAddInteractOutside,
+    handleEscapeKeyDown: handleAddEscapeKeyDown,
+    handleCancel: cancelAddUnsaved,
+    handleDiscard: discardAddUnsaved,
+    handleSave: saveAddUnsaved,
+} = useUnsavedChangesGuard({
+    isActive: () => addOpen.value,
+    isDirty: () => isAddDirty.value,
+    onDiscardClose: () => {
+        addOpen.value = false;
+        addLinkInput.value = '';
+        addLinkError.value = '';
+        revokePendingPreviews();
+    },
+    onSave: (callbacks) => submitAddPhotos(callbacks),
+});
+
+const {
+    confirmOpen: editUnsavedConfirmOpen,
+    saving: editUnsavedSaving,
+    requestClose: requestCloseEdit,
+    handleDialogOpenChange: handleEditOpenChange,
+    handleInteractOutside: handleEditInteractOutside,
+    handleEscapeKeyDown: handleEditEscapeKeyDown,
+    handleCancel: cancelEditUnsaved,
+    handleDiscard: discardEditUnsaved,
+    handleSave: saveEditUnsaved,
+} = useUnsavedChangesGuard({
+    isActive: () => editingPhoto.value !== null,
+    isDirty: () => isEditDirty.value,
+    onDiscardClose: () => {
+        revokeEditPreview();
+        editingPhoto.value = null;
+    },
+    onSave: (callbacks) => submitEditPhoto(callbacks),
+});
 
 const promoteToProfile = (photo: ActorPhotoItem) => {
     if (photo.mediaType === 'video') {
@@ -801,9 +901,11 @@ const nextLightbox = () => {
         </div>
 
         <!-- Add Media Modal -->
-        <Dialog :open="addOpen" @update:open="addOpen = $event">
+        <Dialog :open="addOpen" @update:open="handleAddOpenChange">
             <DialogContent
                 class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground sm:max-w-xl"
+                @interact-outside="handleAddInteractOutside"
+                @escape-key-down="handleAddEscapeKeyDown"
             >
                 <DialogHeader>
                     <DialogTitle class="font-editorial text-2xl font-semibold">
@@ -815,7 +917,10 @@ const nextLightbox = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form @submit.prevent="submitAddPhotos" class="space-y-4">
+                <form
+                    @submit.prevent="() => submitAddPhotos()"
+                    class="space-y-4"
+                >
                     <label
                         class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-primary/35 bg-blush/20 px-4 py-5 text-center transition hover:border-primary/60 hover:bg-blush/35"
                     >
@@ -985,13 +1090,17 @@ const nextLightbox = () => {
                         <BaseButton
                             type="button"
                             variant="secondary"
-                            @click="addOpen = false"
+                            :disabled="addProcessing"
+                            @click="requestCloseAdd"
                         >
                             Cancel
                         </BaseButton>
                         <BaseButton
                             type="submit"
-                            :disabled="pendingPhotos.length === 0"
+                            :disabled="
+                                pendingPhotos.length === 0 &&
+                                addLinkInput.trim() === ''
+                            "
                             :loading="addProcessing"
                         >
                             Upload
@@ -1009,15 +1118,12 @@ const nextLightbox = () => {
         <!-- Edit / Replace Media Modal -->
         <Dialog
             :open="editingPhoto !== null"
-            @update:open="
-                if (!$event) {
-                    revokeEditPreview();
-                    editingPhoto = null;
-                }
-            "
+            @update:open="handleEditOpenChange"
         >
             <DialogContent
                 class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground sm:max-w-md"
+                @interact-outside="handleEditInteractOutside"
+                @escape-key-down="handleEditEscapeKeyDown"
             >
                 <DialogHeader>
                     <DialogTitle class="font-editorial text-2xl font-semibold">
@@ -1029,7 +1135,10 @@ const nextLightbox = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form @submit.prevent="submitEditPhoto" class="space-y-4">
+                <form
+                    @submit.prevent="() => submitEditPhoto()"
+                    class="space-y-4"
+                >
                     <div
                         class="relative mx-auto overflow-hidden rounded-2xl border border-border/70 bg-secondary"
                         :class="
@@ -1155,10 +1264,8 @@ const nextLightbox = () => {
                         <BaseButton
                             type="button"
                             variant="secondary"
-                            @click="
-                                revokeEditPreview();
-                                editingPhoto = null;
-                            "
+                            :disabled="editProcessing"
+                            @click="requestCloseEdit"
                         >
                             Cancel
                         </BaseButton>
@@ -1169,6 +1276,26 @@ const nextLightbox = () => {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <UnsavedChangesDialog
+            :open="addUnsavedConfirmOpen"
+            :saving="addUnsavedSaving"
+            title="Unsaved Album Media"
+            description="You have media waiting to be added to this album. Save them before closing or leaving?"
+            @save="saveAddUnsaved"
+            @discard="discardAddUnsaved"
+            @cancel="cancelAddUnsaved"
+        />
+
+        <UnsavedChangesDialog
+            :open="editUnsavedConfirmOpen"
+            :saving="editUnsavedSaving"
+            title="Unsaved Album Item"
+            description="You have unsaved changes to this album item. Save them before closing or leaving?"
+            @save="saveEditUnsaved"
+            @discard="discardEditUnsaved"
+            @cancel="cancelEditUnsaved"
+        />
 
         <!-- Lightbox Preview Modal -->
         <Dialog

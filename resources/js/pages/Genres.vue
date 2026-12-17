@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { Check, Pencil, Plus, Sparkles, Trash2, X } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import {
     destroy as destroyGenre,
     index as genresIndex,
@@ -26,7 +28,7 @@ defineOptions({
     },
 });
 
-defineProps<{
+const props = defineProps<{
     genres: GenreItem[];
 }>();
 
@@ -36,17 +38,31 @@ const creating = ref(false);
 
 const editingId = ref<number | null>(null);
 const editingName = ref('');
+const originalEditingName = ref('');
 const editError = ref<string | null>(null);
 const updating = ref(false);
 
 const deleteTarget = ref<GenreItem | null>(null);
 const deleting = ref(false);
 
-const submitCreate = () => {
+const isDirty = computed(() => {
+    const hasNewInput = newGenreName.value.trim() !== '';
+    const hasEditInput =
+        editingId.value !== null &&
+        editingName.value.trim() !== originalEditingName.value.trim();
+
+    return hasNewInput || hasEditInput;
+});
+
+const submitCreate = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     createError.value = null;
     const trimmed = newGenreName.value.trim();
     if (!trimmed) {
         createError.value = 'Please enter a genre name.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -58,10 +74,12 @@ const submitCreate = () => {
             preserveScroll: true,
             onSuccess: () => {
                 newGenreName.value = '';
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 createError.value = errors.name ?? 'Unable to add genre.';
                 toast.error(createError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 creating.value = false;
@@ -73,14 +91,22 @@ const submitCreate = () => {
 const startEdit = (genre: GenreItem) => {
     editingId.value = genre.id;
     editingName.value = genre.name;
+    originalEditingName.value = genre.name;
     editError.value = null;
 };
 
-const submitEdit = (genre: GenreItem) => {
+const submitEdit = (
+    genre: GenreItem,
+    guardCallbacks?: {
+        onSaved: () => void;
+        onFailed: () => void;
+    },
+) => {
     editError.value = null;
     const trimmed = editingName.value.trim();
     if (!trimmed) {
         editError.value = 'Genre name cannot be empty.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -92,10 +118,13 @@ const submitEdit = (genre: GenreItem) => {
             preserveScroll: true,
             onSuccess: () => {
                 editingId.value = null;
+                originalEditingName.value = '';
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 editError.value = errors.name ?? 'Unable to update genre.';
                 toast.error(editError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 updating.value = false;
@@ -103,6 +132,39 @@ const submitEdit = (genre: GenreItem) => {
         },
     );
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => true,
+    isDirty: () => isDirty.value,
+    onDiscardClose: () => {
+        newGenreName.value = '';
+        createError.value = null;
+        editingId.value = null;
+        editingName.value = '';
+        originalEditingName.value = '';
+        editError.value = null;
+    },
+    onSave: (callbacks) => {
+        const editingGenre =
+            editingId.value !== null
+                ? props.genres.find((g) => g.id === editingId.value)
+                : null;
+        if (
+            editingGenre &&
+            editingName.value.trim() !== originalEditingName.value.trim()
+        ) {
+            submitEdit(editingGenre, callbacks);
+            return;
+        }
+        submitCreate(callbacks);
+    },
+});
 
 const confirmDelete = () => {
     if (!deleteTarget.value) {
@@ -162,7 +224,7 @@ const confirmDelete = () => {
         </header>
 
         <BaseCard padding="md">
-            <form @submit.prevent="submitCreate" class="space-y-2">
+            <form @submit.prevent="() => submitCreate()" class="space-y-2">
                 <div class="flex flex-col gap-2 sm:flex-row">
                     <input
                         v-model="newGenreName"
@@ -204,7 +266,7 @@ const confirmDelete = () => {
 
                         <form
                             v-else
-                            @submit.prevent="submitEdit(genre)"
+                            @submit.prevent="() => submitEdit(genre)"
                             class="flex flex-1 items-center gap-1.5"
                         >
                             <input
@@ -280,6 +342,16 @@ const confirmDelete = () => {
             confirm-label="Delete Genre"
             :loading="deleting"
             @confirm="confirmDelete"
+        />
+
+        <UnsavedChangesDialog
+            :open="unsavedConfirmOpen"
+            :saving="unsavedSaving"
+            title="Unsaved Genre"
+            description="You have unsaved genre text. Save it before leaving this page?"
+            @save="saveUnsavedChanges"
+            @discard="discardUnsavedChanges"
+            @cancel="cancelUnsavedConfirm"
         />
     </div>
 </template>

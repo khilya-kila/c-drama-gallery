@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
 
 type GuardOptions = {
     isActive: () => boolean;
+    isPaused?: () => boolean;
     isDirty: () => boolean;
     onDiscardClose: () => void;
     onSave: (callbacks: { onSaved: () => void; onFailed: () => void }) => void;
@@ -45,7 +46,7 @@ export function useUnsavedChangesGuard(options: GuardOptions) {
     };
 
     const requestClose = () => {
-        if (!options.isActive() || confirmOpen.value) {
+        if (!options.isActive() || options.isPaused?.() || confirmOpen.value) {
             return;
         }
 
@@ -65,7 +66,7 @@ export function useUnsavedChangesGuard(options: GuardOptions) {
     };
 
     const handleInteractOutside = (event: Event) => {
-        if (confirmOpen.value) {
+        if (confirmOpen.value || options.isPaused?.()) {
             event.preventDefault();
             return;
         }
@@ -84,7 +85,7 @@ export function useUnsavedChangesGuard(options: GuardOptions) {
     };
 
     const handleEscapeKeyDown = (event: KeyboardEvent) => {
-        if (confirmOpen.value) {
+        if (confirmOpen.value || options.isPaused?.()) {
             event.preventDefault();
             return;
         }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { Check, Pencil, Plus, Trash2, Tv, X } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -13,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import {
     destroy as destroyPlatform,
     store as storePlatform,
@@ -25,7 +27,7 @@ type Props = {
     platforms: PlatformItem[];
 };
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
@@ -37,17 +39,35 @@ const creating = ref(false);
 
 const editingId = ref<number | null>(null);
 const editingName = ref('');
+const originalEditingName = ref('');
 const editError = ref<string | null>(null);
 const updating = ref(false);
 
 const deleteTarget = ref<PlatformItem | null>(null);
 const deleting = ref(false);
 
-const submitCreate = () => {
+const isDirty = computed(() => {
+    if (!props.open) {
+        return false;
+    }
+
+    const hasNewInput = newPlatformName.value.trim() !== '';
+    const hasEditInput =
+        editingId.value !== null &&
+        editingName.value.trim() !== originalEditingName.value.trim();
+
+    return hasNewInput || hasEditInput;
+});
+
+const submitCreate = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     createError.value = null;
     const trimmed = newPlatformName.value.trim();
     if (!trimmed) {
         createError.value = 'Please enter a platform name.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -59,11 +79,13 @@ const submitCreate = () => {
             preserveScroll: true,
             onSuccess: () => {
                 newPlatformName.value = '';
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 createError.value =
                     errors.name ?? 'Unable to add this platform.';
                 toast.error(createError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 creating.value = false;
@@ -75,20 +97,29 @@ const submitCreate = () => {
 const startEdit = (platform: PlatformItem) => {
     editingId.value = platform.id;
     editingName.value = platform.name;
+    originalEditingName.value = platform.name;
     editError.value = null;
 };
 
 const cancelEdit = () => {
     editingId.value = null;
     editingName.value = '';
+    originalEditingName.value = '';
     editError.value = null;
 };
 
-const submitEdit = (platform: PlatformItem) => {
+const submitEdit = (
+    platform: PlatformItem,
+    guardCallbacks?: {
+        onSaved: () => void;
+        onFailed: () => void;
+    },
+) => {
     editError.value = null;
     const trimmed = editingName.value.trim();
     if (!trimmed) {
         editError.value = 'Platform name cannot be empty.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -100,11 +131,13 @@ const submitEdit = (platform: PlatformItem) => {
             preserveScroll: true,
             onSuccess: () => {
                 cancelEdit();
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 editError.value =
                     errors.name ?? 'Unable to update this platform.';
                 toast.error(editError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 updating.value = false;
@@ -112,6 +145,41 @@ const submitEdit = (platform: PlatformItem) => {
         },
     );
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => props.open,
+    isPaused: () => deleteTarget.value !== null,
+    isDirty: () => isDirty.value,
+    onDiscardClose: () => {
+        newPlatformName.value = '';
+        createError.value = null;
+        cancelEdit();
+        emit('update:open', false);
+    },
+    onSave: (callbacks) => {
+        const editingPlatform =
+            editingId.value !== null
+                ? props.platforms.find((p) => p.id === editingId.value)
+                : null;
+        if (
+            editingPlatform &&
+            editingName.value.trim() !== originalEditingName.value.trim()
+        ) {
+            submitEdit(editingPlatform, callbacks);
+            return;
+        }
+        submitCreate(callbacks);
+    },
+});
 
 const confirmDelete = () => {
     if (!deleteTarget.value) {
@@ -137,9 +205,11 @@ const confirmDelete = () => {
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="emit('update:open', $event)">
+    <Dialog :open="open" @update:open="handleDialogOpenChange">
         <DialogContent
             class="max-h-[85vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground shadow-card-hover sm:max-w-lg"
+            @interact-outside="handleInteractOutside"
+            @escape-key-down="handleEscapeKeyDown"
         >
             <DialogHeader>
                 <div class="flex items-center gap-2">
@@ -162,7 +232,7 @@ const confirmDelete = () => {
             </DialogHeader>
 
             <!-- Create Platform Form -->
-            <form @submit.prevent="submitCreate" class="space-y-2">
+            <form @submit.prevent="() => submitCreate()" class="space-y-2">
                 <div class="flex gap-2">
                     <input
                         v-model="newPlatformName"
@@ -294,5 +364,15 @@ const confirmDelete = () => {
         confirm-label="Delete Platform"
         :loading="deleting"
         @confirm="confirmDelete"
+    />
+
+    <UnsavedChangesDialog
+        :open="unsavedConfirmOpen"
+        :saving="unsavedSaving"
+        title="Unsaved Platform"
+        description="You have unsaved platform text. Save it before closing?"
+        @save="saveUnsavedChanges"
+        @discard="discardUnsavedChanges"
+        @cancel="cancelUnsavedConfirm"
     />
 </template>

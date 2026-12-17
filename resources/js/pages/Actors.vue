@@ -21,6 +21,7 @@ import BaseCard from '@/components/BaseCard.vue';
 import BirthDateInput from '@/components/BirthDateInput.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -29,6 +30,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
+import { isValidHttpUrl } from '@/lib/actorAlbum';
+import { serializeActorForm } from '@/lib/actorForm';
 import {
     DEFAULT_AVATAR_POSITION,
     normalizeAvatarPosition,
@@ -63,6 +67,8 @@ const deleting = ref(false);
 const processing = ref(false);
 const errors = ref<Record<string, string>>({});
 const avatarPreview = ref<string | null>(null);
+const pendingGalleryLink = ref('');
+const initialSnapshot = ref('');
 
 const form = reactive({
     name: '',
@@ -78,6 +84,13 @@ const form = reactive({
     gallery_links: [] as string[],
     remove_photo_ids: [] as number[],
 });
+
+const isFormDirty = computed(
+    () =>
+        formOpen.value &&
+        serializeActorForm(form, pendingGalleryLink.value) !==
+            initialSnapshot.value,
+);
 
 const filteredActors = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
@@ -117,9 +130,11 @@ const openCreate = () => {
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     form.gallery_photos = [];
     form.gallery_links = [];
+    pendingGalleryLink.value = '';
     form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = null;
+    initialSnapshot.value = serializeActorForm(form, pendingGalleryLink.value);
     formOpen.value = true;
 };
 
@@ -137,9 +152,11 @@ const openEdit = (actor: ActorItem) => {
     form.avatar_position = normalizeAvatarPosition(actor.avatarPosition);
     form.gallery_photos = [];
     form.gallery_links = [];
+    pendingGalleryLink.value = '';
     form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = actor.avatarUrl ?? null;
+    initialSnapshot.value = serializeActorForm(form, pendingGalleryLink.value);
     formOpen.value = true;
 };
 
@@ -159,8 +176,26 @@ const clearAvatar = () => {
     avatarPreview.value = null;
 };
 
-const submitForm = () => {
+const submitForm = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     errors.value = {};
+
+    const trimmedPendingLink = pendingGalleryLink.value.trim();
+    if (trimmedPendingLink !== '') {
+        if (!isValidHttpUrl(trimmedPendingLink)) {
+            errors.value = {
+                gallery_links: 'Enter a valid http:// or https:// URL.',
+            };
+            toast.error('Please check the highlighted fields.');
+            guardCallbacks?.onFailed();
+            return;
+        }
+        form.gallery_links.push(trimmedPendingLink);
+        pendingGalleryLink.value = '';
+    }
+
     processing.value = true;
 
     const payload: Record<string, unknown> = {
@@ -188,45 +223,57 @@ const submitForm = () => {
         payload.gallery_links = form.gallery_links;
     }
 
+    const targetUrl = editingActor.value
+        ? updateActor(editingActor.value.id).url
+        : storeActor().url;
+
     if (editingActor.value) {
         payload._method = 'put';
         payload.remove_avatar = form.remove_avatar ? 1 : 0;
         if (form.remove_photo_ids.length > 0) {
             payload.remove_photo_ids = form.remove_photo_ids;
         }
-
-        router.post(updateActor(editingActor.value.id).url, payload as any, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                formOpen.value = false;
-            },
-            onError: (serverErrors) => {
-                errors.value = serverErrors;
-                toast.error('Please check the highlighted fields.');
-            },
-            onFinish: () => {
-                processing.value = false;
-            },
-        });
-        return;
     }
 
-    router.post(storeActor().url, payload as any, {
+    router.post(targetUrl, payload as any, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            formOpen.value = false;
+            if (guardCallbacks) {
+                guardCallbacks.onSaved();
+            } else {
+                formOpen.value = false;
+            }
         },
         onError: (serverErrors) => {
             errors.value = serverErrors;
             toast.error('Please check the highlighted fields.');
+            guardCallbacks?.onFailed();
         },
         onFinish: () => {
             processing.value = false;
         },
     });
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    requestClose,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => formOpen.value,
+    isDirty: () => isFormDirty.value,
+    onDiscardClose: () => {
+        formOpen.value = false;
+    },
+    onSave: (callbacks) => submitForm(callbacks),
+});
 
 const toggleFavorite = (actor: ActorItem) => {
     router.patch(
@@ -513,9 +560,11 @@ const confirmDelete = () => {
         </BaseCard>
 
         <!-- Create / Edit Actor Modal -->
-        <Dialog :open="formOpen" @update:open="formOpen = $event">
+        <Dialog :open="formOpen" @update:open="handleDialogOpenChange">
             <DialogContent
                 class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground shadow-card-hover sm:max-w-lg"
+                @interact-outside="handleInteractOutside"
+                @escape-key-down="handleEscapeKeyDown"
             >
                 <DialogHeader>
                     <DialogTitle
@@ -533,7 +582,7 @@ const confirmDelete = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form @submit.prevent="submitForm" class="space-y-4">
+                <form @submit.prevent="() => submitForm()" class="space-y-4">
                     <!-- Avatar Upload & Framing -->
                     <ActorAvatarEditor
                         v-model="form.avatar_position"
@@ -547,6 +596,7 @@ const confirmDelete = () => {
                     <ActorGalleryField
                         v-model:new-files="form.gallery_photos"
                         v-model:new-links="form.gallery_links"
+                        v-model:pending-link="pendingGalleryLink"
                         v-model:removed-photo-ids="form.remove_photo_ids"
                         :existing-photos="editingActor?.photos ?? []"
                         :error="
@@ -645,7 +695,8 @@ const confirmDelete = () => {
                         <BaseButton
                             type="button"
                             variant="secondary"
-                            @click="formOpen = false"
+                            :disabled="processing"
+                            @click="requestClose"
                         >
                             Cancel
                         </BaseButton>
@@ -656,6 +707,18 @@ const confirmDelete = () => {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <UnsavedChangesDialog
+            :open="unsavedConfirmOpen"
+            :saving="unsavedSaving"
+            :title="
+                editingActor ? 'Unsaved Actor Changes' : 'Unsaved Actor Profile'
+            "
+            description="You have unsaved changes for this actor profile. Save them before closing or leaving?"
+            @save="saveUnsavedChanges"
+            @discard="discardUnsavedChanges"
+            @cancel="cancelUnsavedConfirm"
+        />
 
         <ConfirmDeleteDialog
             :open="deleteTarget !== null"

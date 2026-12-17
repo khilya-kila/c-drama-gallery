@@ -19,6 +19,7 @@ type Props = {
     removedPhotoIds?: number[];
     newFiles: File[];
     newLinks?: string[];
+    pendingLink?: string;
     error?: string;
 };
 
@@ -26,6 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
     existingPhotos: () => [],
     removedPhotoIds: () => [],
     newLinks: () => [],
+    pendingLink: '',
     error: undefined,
 });
 
@@ -33,11 +35,28 @@ const emit = defineEmits<{
     'update:removedPhotoIds': [ids: number[]];
     'update:newFiles': [files: File[]];
     'update:newLinks': [links: string[]];
+    'update:pendingLink': [value: string];
 }>();
 
 const newPreviews = ref<PreviewItem[]>([]);
-const linkInput = ref('');
+const linkInput = ref(props.pendingLink);
 const linkError = ref('');
+
+watch(
+    () => props.pendingLink,
+    (next) => {
+        if (next !== linkInput.value) {
+            linkInput.value = next;
+            if (next === '') {
+                linkError.value = '';
+            }
+        }
+    },
+);
+
+watch(linkInput, (next) => {
+    emit('update:pendingLink', next);
+});
 
 const revokeAllPreviews = () => {
     for (const item of newPreviews.value) {

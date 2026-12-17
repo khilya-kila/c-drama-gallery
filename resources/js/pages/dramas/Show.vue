@@ -803,6 +803,9 @@ const confirmDelete = () => {
         <!-- Edit Modal -->
         <DramaFormDialog
             :open="editOpen"
+            :pause-guard="
+                genreDialogOpen || settingDialogOpen || platformDialogOpen
+            "
             @update:open="editOpen = $event"
             :drama="drama"
             :genres="genres"

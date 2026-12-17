@@ -45,6 +45,7 @@ type CastFormRow = {
 
 type Props = {
     open: boolean;
+    pauseGuard?: boolean;
     drama?: DramaPreviewItem | null;
     genres: GenreItem[];
     settings: DramaSettingItem[];
@@ -53,6 +54,7 @@ type Props = {
 };
 
 const props = withDefaults(defineProps<Props>(), {
+    pauseGuard: false,
     drama: null,
 });
 
@@ -340,6 +342,7 @@ const {
     handleSave: saveUnsavedChanges,
 } = useUnsavedChangesGuard({
     isActive: () => props.open,
+    isPaused: () => props.pauseGuard,
     isDirty: () => isDirty.value,
     onDiscardClose: () => emit('update:open', false),
     onSave: (callbacks) => submit(callbacks),

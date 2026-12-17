@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { Check, Compass, Pencil, Plus, Trash2, X } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -13,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import {
     destroy as destroySetting,
     store as storeSetting,
@@ -25,7 +27,7 @@ type Props = {
     settings: DramaSettingItem[];
 };
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
     'update:open': [value: boolean];
@@ -37,17 +39,35 @@ const creating = ref(false);
 
 const editingId = ref<number | null>(null);
 const editingName = ref('');
+const originalEditingName = ref('');
 const editError = ref<string | null>(null);
 const updating = ref(false);
 
 const deleteTarget = ref<DramaSettingItem | null>(null);
 const deleting = ref(false);
 
-const submitCreate = () => {
+const isDirty = computed(() => {
+    if (!props.open) {
+        return false;
+    }
+
+    const hasNewInput = newSettingName.value.trim() !== '';
+    const hasEditInput =
+        editingId.value !== null &&
+        editingName.value.trim() !== originalEditingName.value.trim();
+
+    return hasNewInput || hasEditInput;
+});
+
+const submitCreate = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     createError.value = null;
     const trimmed = newSettingName.value.trim();
     if (!trimmed) {
         createError.value = 'Please enter a setting name.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -59,11 +79,13 @@ const submitCreate = () => {
             preserveScroll: true,
             onSuccess: () => {
                 newSettingName.value = '';
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 createError.value =
                     errors.name ?? 'Unable to add this setting.';
                 toast.error(createError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 creating.value = false;
@@ -75,20 +97,29 @@ const submitCreate = () => {
 const startEdit = (setting: DramaSettingItem) => {
     editingId.value = setting.id;
     editingName.value = setting.name;
+    originalEditingName.value = setting.name;
     editError.value = null;
 };
 
 const cancelEdit = () => {
     editingId.value = null;
     editingName.value = '';
+    originalEditingName.value = '';
     editError.value = null;
 };
 
-const submitEdit = (setting: DramaSettingItem) => {
+const submitEdit = (
+    setting: DramaSettingItem,
+    guardCallbacks?: {
+        onSaved: () => void;
+        onFailed: () => void;
+    },
+) => {
     editError.value = null;
     const trimmed = editingName.value.trim();
     if (!trimmed) {
         editError.value = 'Setting name cannot be empty.';
+        guardCallbacks?.onFailed();
         return;
     }
 
@@ -100,11 +131,13 @@ const submitEdit = (setting: DramaSettingItem) => {
             preserveScroll: true,
             onSuccess: () => {
                 cancelEdit();
+                guardCallbacks?.onSaved();
             },
             onError: (errors) => {
                 editError.value =
                     errors.name ?? 'Unable to update this setting.';
                 toast.error(editError.value);
+                guardCallbacks?.onFailed();
             },
             onFinish: () => {
                 updating.value = false;
@@ -112,6 +145,41 @@ const submitEdit = (setting: DramaSettingItem) => {
         },
     );
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => props.open,
+    isPaused: () => deleteTarget.value !== null,
+    isDirty: () => isDirty.value,
+    onDiscardClose: () => {
+        newSettingName.value = '';
+        createError.value = null;
+        cancelEdit();
+        emit('update:open', false);
+    },
+    onSave: (callbacks) => {
+        const editingSetting =
+            editingId.value !== null
+                ? props.settings.find((s) => s.id === editingId.value)
+                : null;
+        if (
+            editingSetting &&
+            editingName.value.trim() !== originalEditingName.value.trim()
+        ) {
+            submitEdit(editingSetting, callbacks);
+            return;
+        }
+        submitCreate(callbacks);
+    },
+});
 
 const confirmDelete = () => {
     if (!deleteTarget.value) {
@@ -137,9 +205,11 @@ const confirmDelete = () => {
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="emit('update:open', $event)">
+    <Dialog :open="open" @update:open="handleDialogOpenChange">
         <DialogContent
             class="max-h-[85vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground shadow-card-hover sm:max-w-lg"
+            @interact-outside="handleInteractOutside"
+            @escape-key-down="handleEscapeKeyDown"
         >
             <DialogHeader>
                 <div class="flex items-center gap-2">
@@ -162,7 +232,7 @@ const confirmDelete = () => {
             </DialogHeader>
 
             <!-- Create Setting Form -->
-            <form @submit.prevent="submitCreate" class="space-y-2">
+            <form @submit.prevent="() => submitCreate()" class="space-y-2">
                 <div class="flex gap-2">
                     <input
                         v-model="newSettingName"
@@ -293,5 +363,15 @@ const confirmDelete = () => {
         confirm-label="Delete Setting"
         :loading="deleting"
         @confirm="confirmDelete"
+    />
+
+    <UnsavedChangesDialog
+        :open="unsavedConfirmOpen"
+        :saving="unsavedSaving"
+        title="Unsaved Setting"
+        description="You have unsaved setting text. Save it before closing?"
+        @save="saveUnsavedChanges"
+        @discard="discardUnsavedChanges"
+        @cancel="cancelUnsavedConfirm"
     />
 </template>
