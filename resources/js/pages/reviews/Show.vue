@@ -9,7 +9,7 @@ import {
     Trash2,
     X,
 } from '@lucide/vue';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
@@ -17,6 +17,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import InputError from '@/components/InputError.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -25,6 +26,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
+import { serializeReviewForm } from '@/lib/reviewForm';
 import { show as showDrama } from '@/routes/dramas';
 import {
     destroy as destroyReview,
@@ -64,6 +67,11 @@ const form = reactive({
 });
 
 const newStillPreviews = ref<string[]>([]);
+const initialSnapshot = ref('');
+
+const isFormDirty = computed(
+    () => editOpen.value && serializeReviewForm(form) !== initialSnapshot.value,
+);
 
 const openEdit = () => {
     errors.value = {};
@@ -75,6 +83,7 @@ const openEdit = () => {
     form.keep_stills = [...(props.review.rawStills ?? [])];
     form.new_stills = [];
     newStillPreviews.value = [];
+    initialSnapshot.value = serializeReviewForm(form);
     editOpen.value = true;
 };
 
@@ -101,7 +110,10 @@ const removeNewStill = (index: number) => {
 const resolvedExistingStillUrl = (raw: string): string =>
     raw.startsWith('/') || raw.startsWith('http') ? raw : `/storage/${raw}`;
 
-const submitEdit = () => {
+const submitEdit = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     errors.value = {};
     processing.value = true;
 
@@ -120,17 +132,41 @@ const submitEdit = () => {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            editOpen.value = false;
+            if (guardCallbacks) {
+                guardCallbacks.onSaved();
+            } else {
+                editOpen.value = false;
+            }
         },
         onError: (serverErrors) => {
             errors.value = serverErrors;
             toast.error('Please check the highlighted fields.');
+            guardCallbacks?.onFailed();
         },
         onFinish: () => {
             processing.value = false;
         },
     });
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    requestClose,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => editOpen.value,
+    isDirty: () => isFormDirty.value,
+    onDiscardClose: () => {
+        editOpen.value = false;
+    },
+    onSave: (callbacks) => submitEdit(callbacks),
+});
 
 const confirmDelete = () => {
     deleting.value = true;
@@ -319,9 +355,11 @@ const confirmDelete = () => {
         </BaseCard>
 
         <!-- Edit Review Modal -->
-        <Dialog :open="editOpen" @update:open="editOpen = $event">
+        <Dialog :open="editOpen" @update:open="handleDialogOpenChange">
             <DialogContent
                 class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground sm:max-w-xl"
+                @interact-outside="handleInteractOutside"
+                @escape-key-down="handleEscapeKeyDown"
             >
                 <DialogHeader>
                     <DialogTitle class="font-editorial text-2xl font-semibold">
@@ -333,7 +371,7 @@ const confirmDelete = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form @submit.prevent="submitEdit" class="space-y-4">
+                <form @submit.prevent="() => submitEdit()" class="space-y-4">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="space-y-1 sm:col-span-2">
                             <label class="text-xs font-medium">
@@ -475,7 +513,8 @@ const confirmDelete = () => {
                         <BaseButton
                             type="button"
                             variant="secondary"
-                            @click="editOpen = false"
+                            :disabled="processing"
+                            @click="requestClose"
                         >
                             Cancel
                         </BaseButton>
@@ -486,6 +525,16 @@ const confirmDelete = () => {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <UnsavedChangesDialog
+            :open="unsavedConfirmOpen"
+            :saving="unsavedSaving"
+            title="Unsaved Review"
+            description="You have unsaved changes in your review. Save them before closing or leaving?"
+            @save="saveUnsavedChanges"
+            @discard="discardUnsavedChanges"
+            @cancel="cancelUnsavedConfirm"
+        />
 
         <ConfirmDeleteDialog
             :open="deleteOpen"

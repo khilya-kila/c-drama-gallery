@@ -17,6 +17,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import InputError from '@/components/InputError.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -25,6 +26,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
+import { serializeReviewForm } from '@/lib/reviewForm';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import {
@@ -69,6 +72,11 @@ const form = reactive({
 });
 
 const newStillPreviews = ref<string[]>([]);
+const initialSnapshot = ref('');
+
+const isFormDirty = computed(
+    () => formOpen.value && serializeReviewForm(form) !== initialSnapshot.value,
+);
 
 const filteredReviews = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
@@ -104,6 +112,7 @@ const openCreate = () => {
     form.keep_stills = [];
     form.new_stills = [];
     newStillPreviews.value = [];
+    initialSnapshot.value = serializeReviewForm(form);
     formOpen.value = true;
 };
 
@@ -119,6 +128,7 @@ const openEdit = (review: DramaReviewPreview) => {
     form.keep_stills = [...(review.rawStills ?? [])];
     form.new_stills = [];
     newStillPreviews.value = [];
+    initialSnapshot.value = serializeReviewForm(form);
     formOpen.value = true;
 };
 
@@ -145,7 +155,10 @@ const removeNewStill = (index: number) => {
 const resolvedExistingStillUrl = (raw: string): string =>
     raw.startsWith('/') || raw.startsWith('http') ? raw : `/storage/${raw}`;
 
-const submitForm = () => {
+const submitForm = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     errors.value = {};
     processing.value = true;
 
@@ -158,42 +171,54 @@ const submitForm = () => {
         stills: form.new_stills,
     };
 
+    const targetUrl = editingReview.value
+        ? updateReview(editingReview.value.id).url
+        : storeReview().url;
+
     if (editingReview.value) {
         payload._method = 'put';
         payload.keep_stills = form.keep_stills;
-
-        router.post(updateReview(editingReview.value.id).url, payload as any, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                formOpen.value = false;
-            },
-            onError: (serverErrors) => {
-                errors.value = serverErrors;
-                toast.error('Please check the highlighted fields.');
-            },
-            onFinish: () => {
-                processing.value = false;
-            },
-        });
-        return;
     }
 
-    router.post(storeReview().url, payload as any, {
+    router.post(targetUrl, payload as any, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            formOpen.value = false;
+            if (guardCallbacks) {
+                guardCallbacks.onSaved();
+            } else {
+                formOpen.value = false;
+            }
         },
         onError: (serverErrors) => {
             errors.value = serverErrors;
             toast.error('Please check the highlighted fields.');
+            guardCallbacks?.onFailed();
         },
         onFinish: () => {
             processing.value = false;
         },
     });
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    requestClose,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => formOpen.value,
+    isDirty: () => isFormDirty.value,
+    onDiscardClose: () => {
+        formOpen.value = false;
+    },
+    onSave: (callbacks) => submitForm(callbacks),
+});
 
 const confirmDelete = () => {
     if (!deleteTarget.value) {
@@ -595,9 +620,11 @@ const confirmDelete = () => {
         </Dialog>
 
         <!-- Create / Edit Review Modal -->
-        <Dialog :open="formOpen" @update:open="formOpen = $event">
+        <Dialog :open="formOpen" @update:open="handleDialogOpenChange">
             <DialogContent
                 class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground sm:max-w-xl"
+                @interact-outside="handleInteractOutside"
+                @escape-key-down="handleEscapeKeyDown"
             >
                 <DialogHeader>
                     <DialogTitle class="font-editorial text-2xl font-semibold">
@@ -613,7 +640,7 @@ const confirmDelete = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <form @submit.prevent="submitForm" class="space-y-4">
+                <form @submit.prevent="() => submitForm()" class="space-y-4">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="space-y-1 sm:col-span-2">
                             <label class="text-xs font-medium">
@@ -759,7 +786,8 @@ const confirmDelete = () => {
                         <BaseButton
                             type="button"
                             variant="secondary"
-                            @click="formOpen = false"
+                            :disabled="processing"
+                            @click="requestClose"
                         >
                             Cancel
                         </BaseButton>
@@ -770,6 +798,16 @@ const confirmDelete = () => {
                 </form>
             </DialogContent>
         </Dialog>
+
+        <UnsavedChangesDialog
+            :open="unsavedConfirmOpen"
+            :saving="unsavedSaving"
+            title="Unsaved Review"
+            description="You have unsaved changes in your review. Save them before closing or leaving?"
+            @save="saveUnsavedChanges"
+            @discard="discardUnsavedChanges"
+            @cancel="cancelUnsavedConfirm"
+        />
 
         <ConfirmDeleteDialog
             :open="deleteTarget !== null"

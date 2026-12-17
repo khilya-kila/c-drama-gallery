@@ -16,6 +16,7 @@ import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import InputError from '@/components/InputError.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import {
     Dialog,
     DialogContent,
@@ -24,6 +25,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { store as storeDrama, update as updateDrama } from '@/routes/dramas';
 import type {
     ActorItem,
@@ -90,6 +92,38 @@ const bannerPreview = ref<string | null>(null);
 const selectedActorToAdd = ref<string>('');
 const errors = ref<Record<string, string>>({});
 const processing = ref(false);
+const initialSnapshot = ref('');
+
+const serializeForm = (): string =>
+    JSON.stringify({
+        english_title: form.english_title,
+        original_title: form.original_title,
+        chinese_title: form.chinese_title,
+        release_year: String(form.release_year ?? ''),
+        setting: form.setting,
+        director: form.director,
+        platform: form.platform,
+        total_episodes: String(form.total_episodes ?? ''),
+        status: form.status,
+        watched_episodes: Number(form.watched_episodes ?? 0),
+        is_favorite: Boolean(form.is_favorite),
+        synopsis: form.synopsis,
+        personal_notes: form.personal_notes,
+        genre_ids: [...form.genre_ids].sort((a, b) => a - b),
+        cast: form.cast.map((member) => ({ ...member })),
+        poster: form.poster
+            ? `${form.poster.name}:${form.poster.size}:${form.poster.lastModified}`
+            : null,
+        banner: form.banner
+            ? `${form.banner.name}:${form.banner.size}:${form.banner.lastModified}`
+            : null,
+        remove_poster: form.remove_poster,
+        remove_banner: form.remove_banner,
+    });
+
+const isDirty = computed(
+    () => props.open && serializeForm() !== initialSnapshot.value,
+);
 
 const resetFormFromProps = () => {
     errors.value = {};
@@ -143,6 +177,8 @@ const resetFormFromProps = () => {
         posterPreview.value = null;
         bannerPreview.value = null;
     }
+
+    initialSnapshot.value = serializeForm();
 };
 
 watch(
@@ -228,7 +264,10 @@ const clearBanner = () => {
     bannerPreview.value = null;
 };
 
-const submit = () => {
+const submit = (guardCallbacks?: {
+    onSaved: () => void;
+    onFailed: () => void;
+}) => {
     errors.value = {};
     processing.value = true;
 
@@ -257,49 +296,62 @@ const submit = () => {
         payload.banner = form.banner;
     }
 
+    const targetUrl =
+        isEditing.value && props.drama
+            ? updateDrama(props.drama.id).url
+            : storeDrama().url;
+
     if (isEditing.value && props.drama) {
         payload._method = 'put';
         payload.remove_poster = form.remove_poster ? 1 : 0;
         payload.remove_banner = form.remove_banner ? 1 : 0;
-
-        router.post(updateDrama(props.drama.id).url, payload as any, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                emit('update:open', false);
-            },
-            onError: (serverErrors) => {
-                errors.value = serverErrors;
-                toast.error('Please check the highlighted fields.');
-            },
-            onFinish: () => {
-                processing.value = false;
-            },
-        });
-        return;
     }
 
-    router.post(storeDrama().url, payload as any, {
+    router.post(targetUrl, payload as any, {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
-            emit('update:open', false);
+            if (guardCallbacks) {
+                guardCallbacks.onSaved();
+            } else {
+                emit('update:open', false);
+            }
         },
         onError: (serverErrors) => {
             errors.value = serverErrors;
             toast.error('Please check the highlighted fields.');
+            guardCallbacks?.onFailed();
         },
         onFinish: () => {
             processing.value = false;
         },
     });
 };
+
+const {
+    confirmOpen: unsavedConfirmOpen,
+    saving: unsavedSaving,
+    requestClose,
+    handleDialogOpenChange,
+    handleInteractOutside,
+    handleEscapeKeyDown,
+    handleCancel: cancelUnsavedConfirm,
+    handleDiscard: discardUnsavedChanges,
+    handleSave: saveUnsavedChanges,
+} = useUnsavedChangesGuard({
+    isActive: () => props.open,
+    isDirty: () => isDirty.value,
+    onDiscardClose: () => emit('update:open', false),
+    onSave: (callbacks) => submit(callbacks),
+});
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="emit('update:open', $event)">
+    <Dialog :open="open" @update:open="handleDialogOpenChange">
         <DialogContent
             class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground shadow-card-hover sm:max-w-2xl"
+            @interact-outside="handleInteractOutside"
+            @escape-key-down="handleEscapeKeyDown"
         >
             <DialogHeader>
                 <DialogTitle
@@ -314,7 +366,7 @@ const submit = () => {
                 </DialogDescription>
             </DialogHeader>
 
-            <form @submit.prevent="submit" class="space-y-5">
+            <form @submit.prevent="() => submit()" class="space-y-5">
                 <!-- Titles -->
                 <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <div class="space-y-1.5 sm:col-span-2">
@@ -798,7 +850,7 @@ const submit = () => {
                         type="button"
                         variant="secondary"
                         :disabled="processing"
-                        @click="emit('update:open', false)"
+                        @click="requestClose"
                     >
                         Cancel
                     </BaseButton>
@@ -812,4 +864,14 @@ const submit = () => {
             </form>
         </DialogContent>
     </Dialog>
+
+    <UnsavedChangesDialog
+        :open="unsavedConfirmOpen"
+        :saving="unsavedSaving"
+        title="Unsaved Drama Entry"
+        description="You have unsaved changes for this drama. Save them before closing or leaving?"
+        @save="saveUnsavedChanges"
+        @discard="discardUnsavedChanges"
+        @cancel="cancelUnsavedConfirm"
+    />
 </template>
