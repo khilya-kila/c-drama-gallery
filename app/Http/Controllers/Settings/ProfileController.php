@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Support\MediaHelper;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,13 +31,35 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $avatar = MediaHelper::resolveAvatarUpdate(
+            $request,
+            $user->avatar_path,
+            $user->avatar_position,
+            $validated,
+            'avatars',
+        );
+
+        $attributes = [
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'avatar_path' => $avatar['avatar_path'],
+            'avatar_position' => $avatar['avatar_position'],
+        ];
+
+        if (array_key_exists('bio', $validated)) {
+            $attributes['bio'] = $validated['bio'];
         }
 
-        $request->user()->save();
+        $user->fill($attributes);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
 
@@ -52,6 +75,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
+        MediaHelper::deleteStored($user->avatar_path);
         $user->delete();
 
         $request->session()->invalidate();

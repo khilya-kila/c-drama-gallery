@@ -86,27 +86,19 @@ class ActorController extends Controller
         $user = $request->user();
         $validated = $request->validated();
 
-        $avatarPath = $actor->avatar_path;
-        $avatarPosition = $actor->avatar_position;
-
-        if ($request->boolean('remove_avatar')) {
-            MediaHelper::deleteStored($avatarPath);
-            $avatarPath = null;
-            $avatarPosition = null;
-        }
-        if ($request->hasFile('avatar')) {
-            MediaHelper::deleteStored($avatarPath);
-            $avatarPath = MediaHelper::storeUploaded($request->file('avatar'), 'actors');
-            $avatarPosition = Actor::normalizeAvatarPosition($validated['avatar_position'] ?? null);
-        } elseif ($avatarPath && array_key_exists('avatar_position', $validated)) {
-            $avatarPosition = Actor::normalizeAvatarPosition($validated['avatar_position']);
-        }
+        $avatar = MediaHelper::resolveAvatarUpdate(
+            $request,
+            $actor->avatar_path,
+            $actor->avatar_position,
+            $validated,
+            'actors',
+        );
 
         $actor->update([
             'name' => $validated['name'],
             'chinese_name' => $validated['chinese_name'] ?? null,
-            'avatar_path' => $avatarPath,
-            'avatar_position' => $avatarPosition,
+            'avatar_path' => $avatar['avatar_path'],
+            'avatar_position' => $avatar['avatar_position'],
             'nationality' => $validated['nationality'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'bio' => $validated['bio'] ?? null,

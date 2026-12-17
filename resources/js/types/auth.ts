@@ -1,8 +1,12 @@
+import type { AvatarPosition } from './drama';
+
 export type User = {
     id: number;
     name: string;
     email: string;
-    avatar?: string;
+    bio?: string | null;
+    avatar?: string | null;
+    avatar_position?: AvatarPosition | null;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
     created_at: string;

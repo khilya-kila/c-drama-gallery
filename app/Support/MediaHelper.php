@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Concerns\HasAvatar;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -41,5 +43,42 @@ class MediaHelper
         if (Storage::disk('public')->exists($path)) {
             Storage::disk('public')->delete($path);
         }
+    }
+
+    /**
+     * Resolve updated avatar storage path and normalized framing position for a request.
+     *
+     * @param  array<string, mixed>|null  $currentPosition
+     * @param  array<string, mixed>  $validated
+     * @return array{avatar_path: string|null, avatar_position: array{x: float, y: float, zoom: float}|array<string, mixed>|null}
+     */
+    public static function resolveAvatarUpdate(
+        Request $request,
+        ?string $currentPath,
+        ?array $currentPosition,
+        array $validated,
+        string $directory,
+    ): array {
+        $avatarPath = $currentPath;
+        $avatarPosition = $currentPosition;
+
+        if ($request->boolean('remove_avatar')) {
+            self::deleteStored($avatarPath);
+            $avatarPath = null;
+            $avatarPosition = null;
+        }
+
+        if ($request->hasFile('avatar')) {
+            self::deleteStored($avatarPath);
+            $avatarPath = self::storeUploaded($request->file('avatar'), $directory);
+            $avatarPosition = HasAvatar::normalizeAvatarPosition($validated['avatar_position'] ?? null);
+        } elseif ($avatarPath && array_key_exists('avatar_position', $validated)) {
+            $avatarPosition = HasAvatar::normalizeAvatarPosition($validated['avatar_position']);
+        }
+
+        return [
+            'avatar_path' => $avatarPath,
+            'avatar_position' => $avatarPosition,
+        ];
     }
 }

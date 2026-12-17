@@ -16,6 +16,7 @@ import {
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useInitials } from '@/composables/useInitials';
+import { avatarImageStyle } from '@/lib/avatarPosition';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import searchDramas from '@/routes/search';
@@ -410,6 +411,8 @@ const clearSearch = () => {
                                 v-if="user.avatar"
                                 :src="user.avatar"
                                 :alt="user.name"
+                                class="object-cover"
+                                :style="avatarImageStyle(user.avatar_position)"
                             />
                             <AvatarFallback
                                 class="rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"

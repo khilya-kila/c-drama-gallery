@@ -15,11 +15,17 @@ type Props = {
     modelValue: AvatarPosition;
     error?: string;
     canRemove?: boolean;
+    uploadLabel?: string;
+    changeLabel?: string;
+    hint?: string;
 };
 
 const props = withDefaults(defineProps<Props>(), {
     error: undefined,
     canRemove: true,
+    uploadLabel: 'Upload Portrait',
+    changeLabel: 'Change Portrait',
+    hint: 'Drag & zoom to fit the face after uploading.',
 });
 
 const emit = defineEmits<{
@@ -218,7 +224,7 @@ const resetPosition = () => {
                             class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/40"
                         >
                             <ImagePlus class="size-3.5 text-primary" />
-                            <span>Upload Portrait</span>
+                            <span>{{ uploadLabel }}</span>
                         </span>
                         <input
                             ref="fileInputRef"
@@ -230,7 +236,7 @@ const resetPosition = () => {
                     </label>
                 </div>
                 <p class="text-[11px] text-muted-foreground">
-                    Drag &amp; zoom to fit the face after uploading.
+                    {{ hint }}
                 </p>
             </div>
         </div>
@@ -304,7 +310,7 @@ const resetPosition = () => {
                             class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/40"
                         >
                             <ImagePlus class="size-3.5 text-primary" />
-                            <span>Change Portrait</span>
+                            <span>{{ changeLabel }}</span>
                         </span>
                         <input
                             ref="fileInputRef"

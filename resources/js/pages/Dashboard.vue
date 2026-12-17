@@ -58,10 +58,19 @@ type StatusFilter = 'all' | DramaStatus;
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
+const DEFAULT_HOME_DESCRIPTION =
+    'Somewhere between late-night episodes, favorite OSTs, and quiet story reflections.';
+
 const greetingName = computed(() => {
     const fullName = user.value?.name?.trim().replace(/\s+/gu, ' ');
 
     return fullName || 'Diary Keeper';
+});
+
+const personalDescription = computed(() => {
+    const bio = user.value?.bio?.trim();
+
+    return bio || DEFAULT_HOME_DESCRIPTION;
 });
 
 const todayLabel = new Intl.DateTimeFormat('en-US', {
@@ -197,9 +206,10 @@ const startWatching = (id: number) => {
                 >
                     Welcome back, {{ greetingName }} ♡
                 </h1>
-                <p class="text-sm text-muted-foreground">
-                    Somewhere between late-night episodes, favorite OSTs, and
-                    quiet story reflections.
+                <p
+                    class="max-w-2xl text-sm break-words whitespace-pre-line text-muted-foreground"
+                >
+                    {{ personalDescription }}
                 </p>
             </div>
 

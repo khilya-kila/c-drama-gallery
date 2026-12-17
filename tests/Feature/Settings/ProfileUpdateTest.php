@@ -1,6 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -158,4 +161,110 @@ test('profile update rejects a whitespace-only display name', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->refresh()->name)->toBe('Mei Lin');
+});
+
+test('user can update and clear personal description', function () {
+    $user = User::factory()->create();
+
+    $response = $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'bio' => '  Curating cozy historical C-dramas and rainy night OSTs.  ',
+        ]);
+
+    $response
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->bio)->toBe('Curating cozy historical C-dramas and rainy night OSTs.');
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'bio' => '   ',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->bio)->toBeNull();
+});
+
+test('user can upload, reframe, and remove profile avatar', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $avatar = UploadedFile::fake()->image('profile-photo.jpg', 600, 800);
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'avatar' => $avatar,
+            'avatar_position' => ['x' => 35.5, 'y' => 22, 'zoom' => 1.75],
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    $user->refresh();
+    $storedPath = $user->avatar_path;
+
+    expect($storedPath)->not->toBeNull();
+    Storage::disk('public')->assertExists($storedPath);
+    expect($user->avatarPosition())->toBe(['x' => 35.5, 'y' => 22.0, 'zoom' => 1.75]);
+
+    // Update framing position without re-uploading avatar
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'avatar_position' => ['x' => 58, 'y' => 41.25, 'zoom' => 2.25],
+        ])
+        ->assertSessionHasNoErrors();
+
+    $user->refresh();
+    expect($user->avatar_path)->toBe($storedPath);
+    expect($user->avatarPosition())->toBe(['x' => 58.0, 'y' => 41.25, 'zoom' => 2.25]);
+
+    // Shared Inertia auth user exposes avatar URL and normalized position
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user.avatar', '/storage/'.$storedPath)
+            ->where('auth.user.avatar_position', ['x' => 58, 'y' => 41.25, 'zoom' => 2.25])
+        );
+
+    // Invalid framing position fails validation
+    $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'avatar_position' => ['x' => 150, 'y' => -10, 'zoom' => 5],
+        ])
+        ->assertSessionHasErrors([
+            'avatar_position.x',
+            'avatar_position.y',
+            'avatar_position.zoom',
+        ]);
+
+    // Removing avatar deletes stored file and resets framing
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'remove_avatar' => true,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $user->refresh();
+    expect($user->avatar_path)->toBeNull();
+    expect($user->avatar_position)->toBeNull();
+    Storage::disk('public')->assertMissing($storedPath);
 });

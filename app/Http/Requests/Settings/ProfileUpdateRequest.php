@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Concerns\HasAvatar;
 use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +24,15 @@ class ProfileUpdateRequest extends FormRequest
         if (config('fortify.lowercase_usernames') && is_string($this->input('email'))) {
             $this->merge(['email' => Str::lower($this->input('email'))]);
         }
+
+        if ($this->has('bio')) {
+            $bio = is_string($this->input('bio')) ? trim($this->input('bio')) : null;
+            $this->merge(['bio' => $bio === '' ? null : $bio]);
+        }
+
+        $this->merge([
+            'remove_avatar' => $this->boolean('remove_avatar'),
+        ]);
     }
 
     /**
@@ -32,6 +42,12 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        return [
+            ...$this->profileRules($this->user()->id),
+            'bio' => $this->bioRules(),
+            'avatar' => ['nullable', 'image', 'max:4096'],
+            'remove_avatar' => ['boolean'],
+            ...HasAvatar::avatarPositionRules(),
+        ];
     }
 }

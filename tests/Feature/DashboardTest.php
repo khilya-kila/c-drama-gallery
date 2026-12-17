@@ -28,3 +28,26 @@ test('dashboard shares the full multi-word user display name', function () {
         ->where('auth.user.name', 'Mei Lin Chen')
     );
 });
+
+test('dashboard shares personal description and handles empty bio gracefully', function () {
+    $user = User::factory()->create([
+        'bio' => 'Watching xianxia every weekend.',
+    ]);
+    $this->actingAs($user);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard')
+            ->where('auth.user.bio', 'Watching xianxia every weekend.')
+        );
+
+    $user->update(['bio' => null]);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard')
+            ->where('auth.user.bio', null)
+        );
+});

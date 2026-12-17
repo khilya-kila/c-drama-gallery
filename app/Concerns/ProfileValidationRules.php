@@ -23,6 +23,16 @@ trait ProfileValidationRules
     }
 
     /**
+     * Get the validation rules used to validate user personal descriptions.
+     *
+     * @return array<int, Unique|ValidationRule|array<mixed>|string>
+     */
+    protected function bioRules(): array
+    {
+        return ['nullable', 'string', 'max:500'];
+    }
+
+    /**
      * Normalize a user's display name by trimming and collapsing repeated whitespace.
      */
     protected function normalizeName(string $name): string
