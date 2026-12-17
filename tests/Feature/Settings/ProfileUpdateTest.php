@@ -124,3 +124,38 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('profile display name supports multiple words and normalizes extra spaces', function () {
+    $user = User::factory()->create();
+
+    $response = $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => '  Kila   Putri  Rahmawati  ',
+            'email' => $user->email,
+        ]);
+
+    $response
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->name)->toBe('Kila Putri Rahmawati');
+});
+
+test('profile update rejects a whitespace-only display name', function () {
+    $user = User::factory()->create(['name' => 'Mei Lin']);
+
+    $response = $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->patch(route('profile.update'), [
+            'name' => '   ',
+            'email' => $user->email,
+        ]);
+
+    $response
+        ->assertSessionHasErrors('name')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->refresh()->name)->toBe('Mei Lin');
+});

@@ -47,3 +47,29 @@ test('registration rejects passwords shorter than 6 characters', function () {
     $this->assertGuest();
     $response->assertSessionHasErrors('password');
 });
+
+test('new users can register with a multi-word display name and normalized spaces', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => '  Mei   Lin  Chen  ',
+        'email' => 'meilin@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $this->assertAuthenticated();
+    $response->assertRedirect(route('dashboard', absolute: false));
+
+    expect(auth()->user()?->name)->toBe('Mei Lin Chen');
+});
+
+test('registration rejects a whitespace-only display name', function () {
+    $response = $this->post(route('register.store'), [
+        'name' => '   ',
+        'email' => 'blankname@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ]);
+
+    $this->assertGuest();
+    $response->assertSessionHasErrors('name');
+});

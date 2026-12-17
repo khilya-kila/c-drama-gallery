@@ -59,12 +59,9 @@ type StatusFilter = 'all' | DramaStatus;
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
 const greetingName = computed(() => {
-    const fullName = user.value?.name?.trim();
-    if (!fullName) {
-        return 'Diary Keeper';
-    }
+    const fullName = user.value?.name?.trim().replace(/\s+/gu, ' ');
 
-    return fullName.split(' ')[0] ?? fullName;
+    return fullName || 'Diary Keeper';
 });
 
 const todayLabel = new Intl.DateTimeFormat('en-US', {
@@ -178,7 +175,7 @@ const startWatching = (id: number) => {
         <header
             class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/85 px-5 py-4 shadow-card backdrop-blur-sm sm:flex-row sm:items-center sm:px-6"
         >
-            <div class="space-y-1">
+            <div class="min-w-0 space-y-1">
                 <div
                     class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                 >
@@ -196,7 +193,7 @@ const startWatching = (id: number) => {
                 </div>
 
                 <h1
-                    class="font-editorial text-3xl leading-tight font-semibold text-foreground sm:text-4xl"
+                    class="font-editorial text-3xl leading-tight font-semibold break-words text-foreground sm:text-4xl"
                 >
                     Welcome back, {{ greetingName }} ♡
                 </h1>

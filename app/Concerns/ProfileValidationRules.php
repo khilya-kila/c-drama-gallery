@@ -23,6 +23,16 @@ trait ProfileValidationRules
     }
 
     /**
+     * Normalize a user's display name by trimming and collapsing repeated whitespace.
+     */
+    protected function normalizeName(string $name): string
+    {
+        $trimmed = trim($name);
+
+        return preg_replace('/\s+/u', ' ', $trimmed) ?? $trimmed;
+    }
+
+    /**
      * Get the validation rules used to validate user names.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
