@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
@@ -78,5 +79,15 @@ class Actor extends Model
     {
         return $this->belongsToMany(User::class, 'actor_user_favorites')
             ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<ActorPhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ActorPhoto::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 }

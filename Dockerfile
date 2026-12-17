@@ -114,6 +114,8 @@ COPY --from=frontend /app/public/build ./public/build
 # Apache document root -> Laravel public
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
+RUN printf "upload_max_filesize = 25M\npost_max_size = 64M\n" > /usr/local/etc/php/conf.d/uploads.ini
+
 RUN sed -ri \
     -e 's!/var/www/html!/var/www/html/public!g' \
     /etc/apache2/sites-available/000-default.conf \

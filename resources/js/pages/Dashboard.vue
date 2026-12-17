@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowRight, CalendarHeart, Sparkles } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
@@ -84,6 +84,11 @@ const todayLabel = new Intl.DateTimeFormat('en-US', {
 
 const selectedStatus = ref<StatusFilter>('all');
 const selectedGenre = ref<DramaGenre | null>(null);
+const recentlyAddedScrollRef = ref<HTMLElement | null>(null);
+
+watch([selectedStatus, selectedGenre], () => {
+    recentlyAddedScrollRef.value?.scrollTo({ top: 0 });
+});
 
 const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -102,8 +107,8 @@ const planToWatchDramas = computed(() =>
         .slice(0, 3),
 );
 
-const filteredRecentlyAdded = computed(() => {
-    const matches = props.dramas.filter((drama) => {
+const filteredRecentlyAdded = computed(() =>
+    props.dramas.filter((drama) => {
         const matchesStatus =
             selectedStatus.value === 'all' ||
             drama.status === selectedStatus.value;
@@ -111,14 +116,8 @@ const filteredRecentlyAdded = computed(() => {
             !selectedGenre.value || drama.genres.includes(selectedGenre.value);
 
         return matchesStatus && matchesGenre;
-    });
-
-    if (selectedStatus.value === 'all' && !selectedGenre.value) {
-        return matches.slice(0, 4);
-    }
-
-    return matches;
-});
+    }),
+);
 
 const statusCounts = computed(() => ({
     all: props.dramas.length,
@@ -400,9 +399,11 @@ const startWatching = (id: number) => {
         <DashboardHeroBanner :spotlights="spotlights" />
 
         <!-- Main Content + Right Editorial Column -->
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_328px]">
+        <div
+            class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_328px] xl:items-stretch"
+        >
             <!-- Left / Main Column -->
-            <div class="min-w-0 space-y-7">
+            <div class="flex min-w-0 flex-col gap-7">
                 <!-- 3. Currently Watching Preview -->
                 <CurrentlyWatchingSection
                     :dramas="currentlyWatchingDramas"
@@ -411,7 +412,7 @@ const startWatching = (id: number) => {
 
                 <!-- 4. Recently Added Dramas -->
                 <section
-                    class="space-y-4"
+                    class="flex min-h-0 flex-1 flex-col gap-4"
                     aria-labelledby="recently-added-heading"
                 >
                     <div
@@ -429,6 +430,11 @@ const startWatching = (id: number) => {
                             >
                                 Recently Added
                             </h2>
+                            <span
+                                class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+                            >
+                                {{ filteredRecentlyAdded.length }}
+                            </span>
                         </div>
 
                         <Link
@@ -484,20 +490,33 @@ const startWatching = (id: number) => {
                         </div>
                     </div>
 
-                    <!-- Cinematic Poster Cards Grid -->
+                    <!-- Cinematic Poster Cards Scrollable Container -->
                     <div
                         v-if="filteredRecentlyAdded.length > 0"
-                        class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                        class="relative min-h-[360px] flex-1 overflow-hidden rounded-2xl border border-border/70 bg-card/45 shadow-xs"
                     >
-                        <DramaPosterCard
-                            v-for="drama in filteredRecentlyAdded"
-                            :key="drama.id"
-                            :drama="drama"
-                            @toggle-favorite="toggleFavorite"
-                        />
+                        <div
+                            ref="recentlyAddedScrollRef"
+                            class="diary-scroll max-h-[540px] overflow-y-auto p-3.5 sm:p-4 xl:absolute xl:inset-0 xl:max-h-none"
+                        >
+                            <div
+                                class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                            >
+                                <DramaPosterCard
+                                    v-for="drama in filteredRecentlyAdded"
+                                    :key="drama.id"
+                                    :drama="drama"
+                                    @toggle-favorite="toggleFavorite"
+                                />
+                            </div>
+                        </div>
                     </div>
 
-                    <BaseCard v-else padding="lg" class="text-center">
+                    <BaseCard
+                        v-else
+                        padding="lg"
+                        class="flex min-h-[280px] flex-1 flex-col items-center justify-center text-center"
+                    >
                         <p class="font-editorial text-xl font-semibold">
                             {{
                                 dramas.length === 0
@@ -541,7 +560,7 @@ const startWatching = (id: number) => {
             </div>
 
             <!-- Right Editorial Column -->
-            <aside class="space-y-6">
+            <aside class="flex flex-col gap-6 xl:justify-between">
                 <!-- 9. Quote of the Day -->
                 <QuoteOfDayCard :quotes="quotes" />
 

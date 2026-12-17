@@ -39,6 +39,7 @@ class DashboardController extends Controller
 
         $spotlights = $entries
             ->filter(fn (LibraryEntry $entry) => $entry->drama->banner_path || $entry->drama->poster_path)
+            ->sortBy(fn (LibraryEntry $entry) => hash('sha256', "spotlight:{$todayKey}:{$user->id}:{$entry->drama_id}"))
             ->take(3)
             ->map(function (LibraryEntry $entry) {
                 $drama = $entry->drama;

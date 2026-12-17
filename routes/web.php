@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActorController;
+use App\Http\Controllers\ActorPhotoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DramaController;
 use App\Http\Controllers\DramaSearchController;
@@ -53,6 +54,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('actors/{actor}', [ActorController::class, 'update'])->name('actors.update');
     Route::patch('actors/{actor}/favorite', [ActorController::class, 'toggleFavorite'])->name('actors.favorite');
     Route::delete('actors/{actor}', [ActorController::class, 'destroy'])->name('actors.destroy');
+
+    Route::post('actors/{actor}/photos', [ActorPhotoController::class, 'store'])->name('actors.photos.store');
+    Route::patch('actors/{actor}/photos/layout', [ActorPhotoController::class, 'updateLayout'])->name('actors.photos.layout');
+    Route::put('actors/{actor}/photos/{photo}', [ActorPhotoController::class, 'update'])->name('actors.photos.update');
+    Route::patch('actors/{actor}/photos/{photo}/profile', [ActorPhotoController::class, 'setAsProfile'])->name('actors.photos.set-profile');
+    Route::delete('actors/{actor}/photos/{photo}', [ActorPhotoController::class, 'destroy'])->name('actors.photos.destroy');
 
     Route::get('reviews', [ReviewController::class, 'index'])->name('reviews.index');
     Route::post('reviews', [ReviewController::class, 'store'])->name('reviews.store');

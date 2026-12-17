@@ -51,6 +51,23 @@ export type CastMemberItem = {
     roleType?: string | null;
 };
 
+export type ActorPhotoMediaType = 'image' | 'video';
+
+export type ActorPhotoLayoutSize =
+    | 'portrait'
+    | 'square'
+    | 'landscape'
+    | 'featured'
+    | 'banner';
+
+export type ActorPhotoItem = {
+    id: number;
+    url: string;
+    mediaType: ActorPhotoMediaType;
+    caption?: string | null;
+    layoutSize: ActorPhotoLayoutSize;
+};
+
 export type ActorItem = {
     id: number;
     name: string;
@@ -62,6 +79,8 @@ export type ActorItem = {
     bio?: string | null;
     isFavorite: boolean;
     dramasCount: number;
+    photosCount?: number;
+    photos?: ActorPhotoItem[];
     dramas?: {
         id: number;
         title: string;

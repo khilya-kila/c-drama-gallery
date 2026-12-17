@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import {
     Film,
     Heart,
+    Images,
     Pencil,
     Plus,
     Search,
@@ -14,6 +15,7 @@ import { computed, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ActorAvatar from '@/components/ActorAvatar.vue';
 import ActorAvatarEditor from '@/components/ActorAvatarEditor.vue';
+import ActorGalleryField from '@/components/ActorGalleryField.vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import BirthDateInput from '@/components/BirthDateInput.vue';
@@ -72,6 +74,8 @@ const form = reactive({
     avatar: null as File | null,
     remove_avatar: false,
     avatar_position: { ...DEFAULT_AVATAR_POSITION } as AvatarPosition,
+    gallery_photos: [] as File[],
+    remove_photo_ids: [] as number[],
 });
 
 const filteredActors = computed(() => {
@@ -110,6 +114,8 @@ const openCreate = () => {
     form.avatar = null;
     form.remove_avatar = false;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
+    form.gallery_photos = [];
+    form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = null;
     formOpen.value = true;
@@ -127,6 +133,8 @@ const openEdit = (actor: ActorItem) => {
     form.avatar = null;
     form.remove_avatar = false;
     form.avatar_position = normalizeAvatarPosition(actor.avatarPosition);
+    form.gallery_photos = [];
+    form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = actor.avatarUrl ?? null;
     formOpen.value = true;
@@ -169,9 +177,16 @@ const submitForm = () => {
         payload.avatar_position = form.avatar_position;
     }
 
+    if (form.gallery_photos.length > 0) {
+        payload.gallery_photos = form.gallery_photos;
+    }
+
     if (editingActor.value) {
         payload._method = 'put';
         payload.remove_avatar = form.remove_avatar ? 1 : 0;
+        if (form.remove_photo_ids.length > 0) {
+            payload.remove_photo_ids = form.remove_photo_ids;
+        }
 
         router.post(updateActor(editingActor.value.id).url, payload as any, {
             forceFormData: true,
@@ -353,19 +368,37 @@ const confirmDelete = () => {
                                 >
                                     {{ actor.chineseName }}
                                 </p>
-                                <p
-                                    class="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                                <div
+                                    class="mt-1 flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground"
                                 >
-                                    <Film class="size-3 text-primary" />
-                                    <span>
-                                        {{ actor.dramasCount }}
-                                        {{
-                                            actor.dramasCount === 1
-                                                ? 'drama'
-                                                : 'dramas'
-                                        }}
+                                    <span
+                                        class="inline-flex items-center gap-1"
+                                    >
+                                        <Film class="size-3 text-primary" />
+                                        <span>
+                                            {{ actor.dramasCount }}
+                                            {{
+                                                actor.dramasCount === 1
+                                                    ? 'drama'
+                                                    : 'dramas'
+                                            }}
+                                        </span>
                                     </span>
-                                </p>
+                                    <span
+                                        v-if="(actor.photosCount ?? 0) > 0"
+                                        class="inline-flex items-center gap-1"
+                                    >
+                                        <Images class="size-3 text-primary" />
+                                        <span>
+                                            {{ actor.photosCount }}
+                                            {{
+                                                actor.photosCount === 1
+                                                    ? 'photo'
+                                                    : 'photos'
+                                            }}
+                                        </span>
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
@@ -501,6 +534,16 @@ const confirmDelete = () => {
                         :error="errors.avatar || errors['avatar_position.zoom']"
                         @select-file="handleAvatarSelect"
                         @remove="clearAvatar"
+                    />
+
+                    <!-- Additional Gallery Photos -->
+                    <ActorGalleryField
+                        v-model:new-files="form.gallery_photos"
+                        v-model:removed-photo-ids="form.remove_photo_ids"
+                        :existing-photos="editingActor?.photos ?? []"
+                        :error="
+                            errors.gallery_photos || errors['gallery_photos.0']
+                        "
                     />
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

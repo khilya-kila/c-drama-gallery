@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Actor;
+use App\Models\ActorPhoto;
 use App\Models\Drama;
 use App\Models\DramaSetting;
 use App\Models\Genre;
@@ -76,7 +77,18 @@ class DiaryPresenter
             'bio' => $actor->bio,
             'isFavorite' => in_array($actor->id, $favoriteIds, true),
             'dramasCount' => $actor->dramas_count ?? ($actor->relationLoaded('dramas') ? $actor->dramas->count() : 0),
+            'photosCount' => $actor->photos_count ?? ($actor->relationLoaded('photos') ? $actor->photos->count() : 0),
         ];
+
+        if ($actor->relationLoaded('photos')) {
+            $data['photos'] = $actor->photos->map(fn (ActorPhoto $photo) => [
+                'id' => $photo->id,
+                'url' => $photo->url(),
+                'mediaType' => $photo->media_type ?: 'image',
+                'caption' => $photo->caption,
+                'layoutSize' => $photo->layout_size ?: 'portrait',
+            ])->values()->all();
+        }
 
         if ($withDramas && $actor->relationLoaded('dramas')) {
             $data['dramas'] = $actor->dramas->map(fn (Drama $drama) => [

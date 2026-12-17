@@ -134,3 +134,61 @@ test('dashboard picks drama of the day from user collection and rotates daily', 
 
     expect(array_unique($seenIds))->not->toHaveCount(1);
 });
+
+test('dashboard banner spotlights pick randomly from user artwork dramas and rotate daily', function () {
+    $user = User::factory()->create();
+
+    $artworkDramaIds = [];
+    foreach (['Fangs of Fortune', 'Moonlight Mystique', 'Blossom', 'Love Game in Eastern Fantasy', 'The Double'] as $index => $title) {
+        $drama = Drama::create([
+            'created_by_user_id' => $user->id,
+            'english_title' => $title,
+            'banner_path' => "banners/drama-{$index}.jpg",
+            'setting' => 'Historical',
+        ]);
+
+        LibraryEntry::create([
+            'user_id' => $user->id,
+            'drama_id' => $drama->id,
+            'status' => 'completed',
+        ]);
+
+        $artworkDramaIds[] = $drama->id;
+    }
+
+    $this->actingAs($user);
+
+    $dailyOrders = [];
+    for ($day = 1; $day <= 10; $day++) {
+        Carbon::setTestNow(Carbon::create(2026, 12, $day, 10, 0, 0));
+
+        $firstPick = null;
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$firstPick, $artworkDramaIds) {
+                $page->component('Dashboard')
+                    ->has('spotlights', 3)
+                    ->where('spotlights', function ($spotlights) use (&$firstPick, $artworkDramaIds) {
+                        $ids = collect($spotlights)->pluck('id')->all();
+                        $firstPick = $ids;
+
+                        return collect($ids)->every(fn (int $id) => in_array($id, $artworkDramaIds, true));
+                    });
+            });
+
+        // Consistent across reloads on the same day
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('spotlights.0.id', $firstPick[0])
+                ->where('spotlights.1.id', $firstPick[1])
+                ->where('spotlights.2.id', $firstPick[2])
+            );
+
+        $dailyOrders[] = implode(',', $firstPick);
+    }
+
+    Carbon::setTestNow();
+
+    expect(array_unique($dailyOrders))->not->toHaveCount(1);
+});

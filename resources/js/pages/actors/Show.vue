@@ -6,6 +6,7 @@ import {
     Film,
     Globe,
     Heart,
+    Images,
     Pencil,
     Trash2,
 } from '@lucide/vue';
@@ -13,6 +14,8 @@ import { reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import ActorAvatar from '@/components/ActorAvatar.vue';
 import ActorAvatarEditor from '@/components/ActorAvatarEditor.vue';
+import ActorGalleryField from '@/components/ActorGalleryField.vue';
+import ActorPhotoGallery from '@/components/ActorPhotoGallery.vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import BirthDateInput from '@/components/BirthDateInput.vue';
@@ -70,6 +73,8 @@ const form = reactive({
     avatar_position: normalizeAvatarPosition(
         props.actor.avatarPosition,
     ) as AvatarPosition,
+    gallery_photos: [] as File[],
+    remove_photo_ids: [] as number[],
 });
 
 const revokePreviewBlob = () => {
@@ -89,6 +94,8 @@ const openEdit = () => {
     form.avatar = null;
     form.remove_avatar = false;
     form.avatar_position = normalizeAvatarPosition(props.actor.avatarPosition);
+    form.gallery_photos = [];
+    form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = props.actor.avatarUrl ?? null;
     editOpen.value = true;
@@ -131,6 +138,14 @@ const submitEdit = () => {
 
     if (avatarPreview.value && !form.remove_avatar) {
         payload.avatar_position = form.avatar_position;
+    }
+
+    if (form.gallery_photos.length > 0) {
+        payload.gallery_photos = form.gallery_photos;
+    }
+
+    if (form.remove_photo_ids.length > 0) {
+        payload.remove_photo_ids = form.remove_photo_ids;
     }
 
     router.post(updateActor(props.actor.id).url, payload as any, {
@@ -263,6 +278,17 @@ const confirmDelete = () => {
                                 {{ actor.dramas?.length ?? 0 }} linked dramas
                             </span>
                         </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <Images class="size-3.5 text-primary" />
+                            <span>
+                                {{ actor.photos?.length ?? 0 }}
+                                {{
+                                    (actor.photos?.length ?? 0) === 1
+                                        ? 'album item'
+                                        : 'album items'
+                                }}
+                            </span>
+                        </span>
                     </div>
 
                     <p
@@ -277,6 +303,13 @@ const confirmDelete = () => {
                 </div>
             </div>
         </BaseCard>
+
+        <!-- Photo Gallery -->
+        <ActorPhotoGallery
+            :actor-id="actor.id"
+            :actor-name="actor.name"
+            :photos="actor.photos ?? []"
+        />
 
         <!-- Filmography -->
         <BaseCard padding="md">
@@ -348,6 +381,15 @@ const confirmDelete = () => {
                         :error="errors.avatar || errors['avatar_position.zoom']"
                         @select-file="handleAvatarSelect"
                         @remove="clearAvatar"
+                    />
+
+                    <ActorGalleryField
+                        v-model:new-files="form.gallery_photos"
+                        v-model:removed-photo-ids="form.remove_photo_ids"
+                        :existing-photos="actor.photos ?? []"
+                        :error="
+                            errors.gallery_photos || errors['gallery_photos.0']
+                        "
                     />
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

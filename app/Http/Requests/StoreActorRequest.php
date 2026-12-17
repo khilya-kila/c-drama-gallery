@@ -30,6 +30,12 @@ class StoreActorRequest extends FormRequest
             'chinese_name' => ['nullable', 'string', 'max:160'],
             'avatar' => ['nullable', 'image', 'max:4096'],
             ...Actor::avatarPositionRules(),
+            'gallery_photos' => ['nullable', 'array', 'max:12'],
+            'gallery_photos.*' => [
+                'file',
+                'mimes:jpg,jpeg,png,gif,webp,avif,mp4,webm,mov,m4v',
+                'max:25600',
+            ],
             'nationality' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date'],
             'bio' => ['nullable', 'string', 'max:3000'],

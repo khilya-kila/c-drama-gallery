@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreActorRequest;
 use App\Http\Requests\UpdateActorRequest;
 use App\Models\Actor;
+use App\Models\ActorPhoto;
 use App\Support\DiaryPresenter;
 use App\Support\MediaHelper;
 use Illuminate\Http\RedirectResponse;
@@ -21,8 +22,8 @@ class ActorController extends Controller
         $inLibrary = fn ($query) => $query->inUserLibrary($user->id);
 
         $actors = Actor::query()
-            ->withCount(['dramas' => $inLibrary])
-            ->with(['dramas' => $inLibrary])
+            ->withCount(['dramas' => $inLibrary, 'photos'])
+            ->with(['dramas' => $inLibrary, 'photos'])
             ->orderBy('name')
             ->get()
             ->map(fn (Actor $actor) => DiaryPresenter::actor($actor, $favoriteIds, withDramas: true))
@@ -39,6 +40,7 @@ class ActorController extends Controller
         $favoriteIds = $user->favoriteActors()->pluck('actors.id');
         $actor->load([
             'dramas' => fn ($query) => $query->inUserLibrary($user->id),
+            'photos',
         ]);
 
         return Inertia::render('actors/Show', [
@@ -72,6 +74,8 @@ class ActorController extends Controller
         if ($validated['is_favorite'] ?? false) {
             $user->favoriteActors()->syncWithoutDetaching([$actor->id]);
         }
+
+        $this->storeGalleryPhotos($request, $actor);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -110,6 +114,17 @@ class ActorController extends Controller
             $user->favoriteActors()->detach($actor->id);
         }
 
+        $removePhotoIds = $validated['remove_photo_ids'] ?? [];
+        if (count($removePhotoIds) > 0) {
+            $photosToRemove = $actor->photos()->whereIn('id', $removePhotoIds)->get();
+            foreach ($photosToRemove as $photo) {
+                MediaHelper::deleteStored($photo->path);
+                $photo->delete();
+            }
+        }
+
+        $this->storeGalleryPhotos($request, $actor);
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "Updated \"{$actor->name}\" ♡",
@@ -142,6 +157,9 @@ class ActorController extends Controller
         $user->favoriteActors()->detach($actor->id);
         $actor->dramas()->detach();
         MediaHelper::deleteStored($actor->avatar_path);
+        foreach ($actor->photos as $photo) {
+            MediaHelper::deleteStored($photo->path);
+        }
         $actor->delete();
 
         Inertia::flash('toast', [
@@ -150,5 +168,23 @@ class ActorController extends Controller
         ]);
 
         return to_route('actors.index');
+    }
+
+    private function storeGalleryPhotos(Request $request, Actor $actor): void
+    {
+        $files = $request->file('gallery_photos', []);
+        if (! is_array($files) || count($files) === 0) {
+            return;
+        }
+
+        $nextSort = ((int) $actor->photos()->max('sort_order')) + 1;
+        foreach ($files as $index => $file) {
+            $actor->photos()->create([
+                'path' => MediaHelper::storeUploaded($file, 'actors/gallery'),
+                'media_type' => ActorPhoto::detectMediaType($file),
+                'layout_size' => 'portrait',
+                'sort_order' => $nextSort + $index,
+            ]);
+        }
     }
 }
