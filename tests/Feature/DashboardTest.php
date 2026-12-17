@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Drama;
+use App\Models\LibraryEntry;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected to the login page', function () {
@@ -50,4 +53,84 @@ test('dashboard shares personal description and handles empty bio gracefully', f
             ->component('Dashboard')
             ->where('auth.user.bio', null)
         );
+});
+
+test('dashboard returns null drama of the day when collection is empty', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Dashboard')
+            ->where('dramaOfTheDay', null)
+        );
+});
+
+test('dashboard picks drama of the day from user collection and rotates daily', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+
+    $userDramaIds = [];
+    foreach (['Love Like the Galaxy', 'The Untamed', 'Story of Kunning Palace', 'Hidden Love', 'Joy of Life'] as $index => $title) {
+        $drama = Drama::create([
+            'created_by_user_id' => $user->id,
+            'english_title' => $title,
+            'release_year' => 2019 + $index,
+            'total_episodes' => 30 + $index,
+            'setting' => 'Historical',
+        ]);
+
+        LibraryEntry::create([
+            'user_id' => $user->id,
+            'drama_id' => $drama->id,
+            'status' => 'completed',
+            'watched_episodes' => 30 + $index,
+        ]);
+
+        $userDramaIds[] = $drama->id;
+    }
+
+    $otherDrama = Drama::create([
+        'created_by_user_id' => $otherUser->id,
+        'english_title' => 'Other User Exclusive Drama',
+        'setting' => 'Modern',
+    ]);
+    LibraryEntry::create([
+        'user_id' => $otherUser->id,
+        'drama_id' => $otherDrama->id,
+        'status' => 'watching',
+    ]);
+
+    $this->actingAs($user);
+
+    $seenIds = [];
+    for ($day = 1; $day <= 10; $day++) {
+        Carbon::setTestNow(Carbon::create(2026, 12, $day, 10, 0, 0));
+
+        $firstPick = null;
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$firstPick, $userDramaIds, $otherDrama) {
+                $page->component('Dashboard')
+                    ->where('dramaOfTheDay.id', function (int $id) use (&$firstPick, $userDramaIds, $otherDrama) {
+                        $firstPick = $id;
+
+                        return in_array($id, $userDramaIds, true) && $id !== $otherDrama->id;
+                    });
+            });
+
+        // Consistent across reloads on the same day
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('dramaOfTheDay.id', $firstPick)
+            );
+
+        $seenIds[] = $firstPick;
+    }
+
+    Carbon::setTestNow();
+
+    expect(array_unique($seenIds))->not->toHaveCount(1);
 });

@@ -29,6 +29,14 @@ class DashboardController extends Controller
             ->map(fn (LibraryEntry $entry) => DiaryPresenter::dramaFromEntry($entry))
             ->values();
 
+        $todayKey = now()->toDateString();
+        $dramaOfTheDayEntry = $entries
+            ->sortBy(fn (LibraryEntry $entry) => hash('sha256', "{$todayKey}:{$user->id}:{$entry->drama_id}"))
+            ->first();
+        $dramaOfTheDay = $dramaOfTheDayEntry
+            ? DiaryPresenter::dramaFromEntry($dramaOfTheDayEntry)
+            : null;
+
         $spotlights = $entries
             ->filter(fn (LibraryEntry $entry) => $entry->drama->banner_path || $entry->drama->poster_path)
             ->take(3)
@@ -174,6 +182,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard', [
             'spotlights' => $spotlights,
+            'dramaOfTheDay' => $dramaOfTheDay,
             'dramas' => $dramas,
             'reviews' => $reviews,
             'favoriteActors' => $favoriteActors,
