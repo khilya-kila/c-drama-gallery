@@ -36,7 +36,28 @@ class ActorPhotoController extends Controller
                 'media_type' => $mediaType,
                 'caption' => $rawCaption !== '' ? $rawCaption : null,
                 'layout_size' => $layoutSize,
-                'sort_order' => $nextSort + $index,
+                'sort_order' => $nextSort + $addedCount,
+            ]);
+            $addedCount++;
+        }
+
+        foreach ($validated['links'] ?? [] as $link) {
+            $url = trim((string) ($link['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+
+            $mediaType = ActorPhoto::detectMediaTypeFromUrl($url, $link['media_type'] ?? null);
+            $rawCaption = isset($link['caption']) ? trim((string) $link['caption']) : '';
+            $rawLayout = $link['layout_size'] ?? 'portrait';
+            $layoutSize = in_array($rawLayout, ActorPhoto::LAYOUT_SIZES, true) ? $rawLayout : 'portrait';
+
+            $actor->photos()->create([
+                'path' => $url,
+                'media_type' => $mediaType,
+                'caption' => $rawCaption !== '' ? $rawCaption : null,
+                'layout_size' => $layoutSize,
+                'sort_order' => $nextSort + $addedCount,
             ]);
             $addedCount++;
         }
@@ -64,6 +85,13 @@ class ActorPhotoController extends Controller
             MediaHelper::deleteStored($path);
             $path = MediaHelper::storeUploaded($file, 'actors/gallery');
             $mediaType = ActorPhoto::detectMediaType($file);
+        } elseif (! empty($validated['photo_url'])) {
+            $newUrl = trim((string) $validated['photo_url']);
+            MediaHelper::deleteStored($path);
+            $path = $newUrl;
+            $mediaType = ActorPhoto::detectMediaTypeFromUrl($newUrl, $validated['media_type'] ?? null);
+        } elseif (isset($validated['media_type']) && in_array($validated['media_type'], ActorPhoto::MEDIA_TYPES, true)) {
+            $mediaType = $validated['media_type'];
         }
 
         $caption = array_key_exists('caption', $validated)
@@ -126,7 +154,9 @@ class ActorPhotoController extends Controller
         }
 
         $newAvatarPath = null;
-        if (Storage::disk('public')->exists($photo->path)) {
+        if ($photo->isExternalUrl()) {
+            $newAvatarPath = $photo->path;
+        } elseif (Storage::disk('public')->exists($photo->path)) {
             $extension = pathinfo($photo->path, PATHINFO_EXTENSION);
             $suffix = $extension !== '' ? ".{$extension}" : '';
             $targetPath = 'actors/'.Str::random(40).$suffix;

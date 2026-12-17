@@ -91,4 +91,21 @@ class ActorPhoto extends Model
 
         return 'image';
     }
+
+    public static function detectMediaTypeFromUrl(string $url, ?string $explicitType = null): string
+    {
+        if (in_array($explicitType, self::MEDIA_TYPES, true)) {
+            return $explicitType;
+        }
+
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['mp4', 'webm', 'mov', 'm4v'], true) ? 'video' : 'image';
+    }
+
+    public function isExternalUrl(): bool
+    {
+        return Str::startsWith($this->path, ['http://', 'https://']);
+    }
 }

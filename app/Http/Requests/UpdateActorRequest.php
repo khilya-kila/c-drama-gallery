@@ -38,6 +38,8 @@ class UpdateActorRequest extends FormRequest
                 'mimes:jpg,jpeg,png,gif,webp,avif,mp4,webm,mov,m4v',
                 'max:25600',
             ],
+            'gallery_links' => ['nullable', 'array', 'max:12'],
+            'gallery_links.*' => ['required', 'url:http,https', 'max:1000'],
             'remove_photo_ids' => ['nullable', 'array'],
             'remove_photo_ids.*' => ['integer'],
             'nationality' => ['nullable', 'string', 'max:100'],

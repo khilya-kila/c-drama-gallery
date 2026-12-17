@@ -9,7 +9,9 @@ import {
     ImagePlus,
     Images,
     LayoutGrid,
+    Link2,
     Pencil,
+    Plus,
     Trash2,
     UserCheck,
     X,
@@ -29,6 +31,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    detectFileMediaType,
+    detectInitialLayoutSize,
+    detectUrlMediaType,
+    isGifUrl,
+    isValidHttpUrl,
+} from '@/lib/actorAlbum';
+import {
     destroy as destroyPhoto,
     layout as updatePhotoLayout,
     setProfile as setPhotoAsProfile,
@@ -42,7 +51,8 @@ import type {
 } from '@/types';
 
 type PendingPhoto = {
-    file: File;
+    file: File | null;
+    url: string | null;
     preview: string;
     mediaType: ActorPhotoMediaType;
     caption: string;
@@ -107,12 +117,15 @@ const addOpen = ref(false);
 const addProcessing = ref(false);
 const addErrors = ref<Record<string, string>>({});
 const pendingPhotos = ref<PendingPhoto[]>([]);
+const addLinkInput = ref('');
+const addLinkError = ref('');
 
 const editingPhoto = ref<ActorPhotoItem | null>(null);
 const editProcessing = ref(false);
 const editErrors = ref<Record<string, string>>({});
 const editForm = reactive({
     file: null as File | null,
+    url: '',
     preview: '' as string,
     mediaType: 'image' as ActorPhotoMediaType,
     caption: '',
@@ -150,63 +163,6 @@ watch(
     },
     { immediate: true },
 );
-
-const detectFileMediaType = (file: File): ActorPhotoMediaType => {
-    if (file.type.startsWith('video/')) {
-        return 'video';
-    }
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    return ['mp4', 'webm', 'mov', 'm4v'].includes(ext) ? 'video' : 'image';
-};
-
-const isGifUrl = (url: string): boolean =>
-    url.toLowerCase().split('?')[0].endsWith('.gif');
-
-const suggestLayoutFromDimensions = (
-    width: number,
-    height: number,
-): ActorPhotoLayoutSize => {
-    if (!width || !height) {
-        return 'portrait';
-    }
-    const ratio = width / height;
-    if (ratio >= 1.2) {
-        return 'landscape';
-    }
-    if (ratio >= 0.85) {
-        return 'square';
-    }
-    return 'portrait';
-};
-
-const detectInitialLayoutSize = (
-    url: string,
-    mediaType: ActorPhotoMediaType,
-    onDetected: (size: ActorPhotoLayoutSize) => void,
-) => {
-    if (mediaType === 'video') {
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.onloadedmetadata = () => {
-            onDetected(
-                suggestLayoutFromDimensions(
-                    video.videoWidth,
-                    video.videoHeight,
-                ),
-            );
-        };
-        video.src = url;
-        return;
-    }
-
-    const img = new Image();
-    img.onload = () => {
-        onDetected(
-            suggestLayoutFromDimensions(img.naturalWidth, img.naturalHeight),
-        );
-    };
-    img.src = url;
-};
 
 const revokePendingPreviews = () => {
     for (const item of pendingPhotos.value) {
@@ -316,6 +272,8 @@ const saveLayout = () => {
 
 const openAddModal = () => {
     addErrors.value = {};
+    addLinkInput.value = '';
+    addLinkError.value = '';
     revokePendingPreviews();
     addOpen.value = true;
 };
@@ -333,6 +291,7 @@ const handleAddFiles = (event: Event) => {
         const mediaType = detectFileMediaType(file);
         const entry = reactive<PendingPhoto>({
             file,
+            url: null,
             preview,
             mediaType,
             caption: '',
@@ -346,6 +305,49 @@ const handleAddFiles = (event: Event) => {
     }
 
     input.value = '';
+};
+
+const addPendingLink = () => {
+    addLinkError.value = '';
+    const trimmed = addLinkInput.value.trim();
+    if (!trimmed) {
+        return;
+    }
+    if (!isValidHttpUrl(trimmed)) {
+        addLinkError.value = 'Enter a valid http:// or https:// URL.';
+        return;
+    }
+    if (pendingPhotos.value.length >= 12) {
+        addLinkError.value = 'Maximum 12 items can be added at once.';
+        return;
+    }
+
+    const mediaType = detectUrlMediaType(trimmed);
+    const entry = reactive<PendingPhoto>({
+        file: null,
+        url: trimmed,
+        preview: trimmed,
+        mediaType,
+        caption: '',
+        layoutSize: 'portrait',
+    });
+    pendingPhotos.value.push(entry);
+    addLinkInput.value = '';
+
+    detectInitialLayoutSize(trimmed, mediaType, (detected) => {
+        entry.layoutSize = detected;
+    });
+};
+
+const setPendingMediaType = (index: number, mediaType: ActorPhotoMediaType) => {
+    const item = pendingPhotos.value[index];
+    if (!item || item.file) {
+        return;
+    }
+    item.mediaType = mediaType;
+    detectInitialLayoutSize(item.preview, mediaType, (detected) => {
+        item.layoutSize = detected;
+    });
 };
 
 const removePendingPhoto = (index: number) => {
@@ -364,29 +366,39 @@ const submitAddPhotos = () => {
     addErrors.value = {};
     addProcessing.value = true;
 
-    router.post(
-        storePhoto(props.actorId).url,
-        {
-            photos: pendingPhotos.value.map((item) => item.file),
-            captions: pendingPhotos.value.map((item) => item.caption || null),
-            layout_sizes: pendingPhotos.value.map((item) => item.layoutSize),
-        } as any,
-        {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                addOpen.value = false;
-                revokePendingPreviews();
-            },
-            onError: (serverErrors) => {
-                addErrors.value = serverErrors;
-                toast.error('Please check the selected files.');
-            },
-            onFinish: () => {
-                addProcessing.value = false;
-            },
+    const fileItems = pendingPhotos.value.filter((item) => item.file !== null);
+    const linkItems = pendingPhotos.value.filter((item) => item.url !== null);
+
+    const payload: Record<string, unknown> = {};
+    if (fileItems.length > 0) {
+        payload.photos = fileItems.map((item) => item.file);
+        payload.captions = fileItems.map((item) => item.caption || null);
+        payload.layout_sizes = fileItems.map((item) => item.layoutSize);
+    }
+    if (linkItems.length > 0) {
+        payload.links = linkItems.map((item) => ({
+            url: item.url,
+            media_type: item.mediaType,
+            caption: item.caption || null,
+            layout_size: item.layoutSize,
+        }));
+    }
+
+    router.post(storePhoto(props.actorId).url, payload as any, {
+        forceFormData: fileItems.length > 0,
+        preserveScroll: true,
+        onSuccess: () => {
+            addOpen.value = false;
+            revokePendingPreviews();
         },
-    );
+        onError: (serverErrors) => {
+            addErrors.value = serverErrors;
+            toast.error('Please check the selected files or links.');
+        },
+        onFinish: () => {
+            addProcessing.value = false;
+        },
+    });
 };
 
 const openEditPhoto = (photo: ActorPhotoItem) => {
@@ -394,6 +406,7 @@ const openEditPhoto = (photo: ActorPhotoItem) => {
     revokeEditPreview();
     editingPhoto.value = photo;
     editForm.file = null;
+    editForm.url = photo.url.startsWith('http') ? photo.url : '';
     editForm.preview = photo.url;
     editForm.mediaType = photo.mediaType;
     editForm.caption = photo.caption ?? '';
@@ -411,6 +424,7 @@ const handleEditFile = (event: Event) => {
     const preview = URL.createObjectURL(file);
     const mediaType = detectFileMediaType(file);
     editForm.file = file;
+    editForm.url = '';
     editForm.preview = preview;
     editForm.mediaType = mediaType;
 
@@ -419,6 +433,21 @@ const handleEditFile = (event: Event) => {
     });
 
     input.value = '';
+};
+
+const applyEditUrlPreview = () => {
+    const trimmed = editForm.url.trim();
+    if (!isValidHttpUrl(trimmed)) {
+        return;
+    }
+    revokeEditPreview();
+    editForm.file = null;
+    const mediaType = detectUrlMediaType(trimmed);
+    editForm.preview = trimmed;
+    editForm.mediaType = mediaType;
+    detectInitialLayoutSize(trimmed, mediaType, (detected) => {
+        editForm.layoutSize = detected;
+    });
 };
 
 const submitEditPhoto = () => {
@@ -433,10 +462,16 @@ const submitEditPhoto = () => {
         _method: 'put',
         caption: editForm.caption || null,
         layout_size: editForm.layoutSize,
+        media_type: editForm.mediaType,
     };
 
     if (editForm.file) {
         payload.photo = editForm.file;
+    } else if (
+        editForm.url.trim() !== '' &&
+        editForm.url.trim() !== editingPhoto.value.url
+    ) {
+        payload.photo_url = editForm.url.trim();
     }
 
     router.post(
@@ -775,14 +810,14 @@ const nextLightbox = () => {
                         Add Media to Album
                     </DialogTitle>
                     <DialogDescription class="text-sm text-muted-foreground">
-                        Upload portrait or landscape photos, animated GIFs, or
-                        short videos (MP4/WebM/MOV) for {{ actorName }}.
+                        Upload files or paste direct links to photos, animated
+                        GIFs, or videos for {{ actorName }}.
                     </DialogDescription>
                 </DialogHeader>
 
                 <form @submit.prevent="submitAddPhotos" class="space-y-4">
                     <label
-                        class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-primary/35 bg-blush/20 px-4 py-6 text-center transition hover:border-primary/60 hover:bg-blush/35"
+                        class="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-primary/35 bg-blush/20 px-4 py-5 text-center transition hover:border-primary/60 hover:bg-blush/35"
                     >
                         <ImagePlus class="size-6 text-primary" />
                         <span class="text-xs font-medium text-foreground">
@@ -801,10 +836,37 @@ const nextLightbox = () => {
                         />
                     </label>
 
+                    <div class="space-y-1.5">
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <Link2
+                                    class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+                                />
+                                <input
+                                    v-model="addLinkInput"
+                                    type="url"
+                                    placeholder="Or paste image / GIF / video link (https://...)"
+                                    class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 pr-3 pl-8.5 text-xs focus:border-primary/50 focus:outline-none"
+                                    @keydown.enter.prevent="addPendingLink"
+                                />
+                            </div>
+                            <BaseButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                @click="addPendingLink"
+                            >
+                                <Plus class="size-3.5" />
+                                <span>Add Link</span>
+                            </BaseButton>
+                        </div>
+                        <InputError :message="addLinkError" />
+                    </div>
+
                     <div v-if="pendingPhotos.length > 0" class="space-y-3">
                         <div
                             v-for="(item, idx) in pendingPhotos"
-                            :key="item.preview"
+                            :key="`${item.preview}-${idx}`"
                             class="flex flex-col gap-2.5 rounded-xl border border-border/70 bg-background/60 p-3 sm:flex-row sm:items-center"
                         >
                             <div
@@ -828,6 +890,53 @@ const nextLightbox = () => {
                             </div>
 
                             <div class="min-w-0 flex-1 space-y-2">
+                                <div
+                                    v-if="item.url"
+                                    class="flex flex-wrap items-center justify-between gap-2"
+                                >
+                                    <span
+                                        class="max-w-[230px] truncate text-[11px] text-muted-foreground"
+                                        :title="item.url"
+                                    >
+                                        {{ item.url }}
+                                    </span>
+                                    <div class="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            @click="
+                                                setPendingMediaType(
+                                                    idx,
+                                                    'image',
+                                                )
+                                            "
+                                            :class="[
+                                                'cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium transition',
+                                                item.mediaType === 'image'
+                                                    ? 'border-primary bg-primary/15 text-primary'
+                                                    : 'border-border text-muted-foreground',
+                                            ]"
+                                        >
+                                            Photo / GIF
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="
+                                                setPendingMediaType(
+                                                    idx,
+                                                    'video',
+                                                )
+                                            "
+                                            :class="[
+                                                'cursor-pointer rounded-full border px-2 py-0.5 text-[10px] font-medium transition',
+                                                item.mediaType === 'video'
+                                                    ? 'border-primary bg-primary/15 text-primary'
+                                                    : 'border-border text-muted-foreground',
+                                            ]"
+                                        >
+                                            Video
+                                        </button>
+                                    </div>
+                                </div>
                                 <input
                                     v-model="item.caption"
                                     type="text"
@@ -865,7 +974,11 @@ const nextLightbox = () => {
                     </div>
 
                     <InputError
-                        :message="addErrors.photos || addErrors['photos.0']"
+                        :message="
+                            addErrors.photos ||
+                            addErrors['photos.0'] ||
+                            addErrors['links.0.url']
+                        "
                     />
 
                     <DialogFooter class="gap-2">
@@ -945,23 +1058,66 @@ const nextLightbox = () => {
                         />
                     </div>
 
-                    <div class="flex justify-center">
-                        <label class="cursor-pointer">
-                            <span
-                                class="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/40 hover:bg-secondary/60"
-                            >
-                                <ImagePlus class="size-3.5 text-primary" />
-                                <span>Replace Photo / GIF / Video</span>
-                            </span>
-                            <input
-                                type="file"
-                                accept="image/*,video/mp4,video/webm,video/quicktime,.gif,.mp4,.webm,.mov,.m4v"
-                                class="sr-only"
-                                @change="handleEditFile"
-                            />
-                        </label>
+                    <div class="flex flex-col gap-2">
+                        <div class="flex justify-center">
+                            <label class="cursor-pointer">
+                                <span
+                                    class="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground transition hover:border-primary/40 hover:bg-secondary/60"
+                                >
+                                    <ImagePlus class="size-3.5 text-primary" />
+                                    <span>Replace Photo / GIF / Video</span>
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="image/*,video/mp4,video/webm,video/quicktime,.gif,.mp4,.webm,.mov,.m4v"
+                                    class="sr-only"
+                                    @change="handleEditFile"
+                                />
+                            </label>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium">
+                                Or Media Link (URL)
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <input
+                                    v-model="editForm.url"
+                                    type="url"
+                                    placeholder="https://..."
+                                    class="h-9 min-w-0 flex-1 rounded-xl border border-border/80 bg-background/80 px-3 text-xs focus:border-primary/50 focus:outline-none"
+                                    @change="applyEditUrlPreview"
+                                />
+                                <button
+                                    type="button"
+                                    @click="editForm.mediaType = 'image'"
+                                    :class="[
+                                        'h-9 cursor-pointer rounded-xl border px-2.5 text-[11px] font-medium transition',
+                                        editForm.mediaType === 'image'
+                                            ? 'border-primary bg-primary/15 text-primary'
+                                            : 'border-border text-muted-foreground',
+                                    ]"
+                                >
+                                    Photo/GIF
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="editForm.mediaType = 'video'"
+                                    :class="[
+                                        'h-9 cursor-pointer rounded-xl border px-2.5 text-[11px] font-medium transition',
+                                        editForm.mediaType === 'video'
+                                            ? 'border-primary bg-primary/15 text-primary'
+                                            : 'border-border text-muted-foreground',
+                                    ]"
+                                >
+                                    Video
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                    <InputError :message="editErrors.photo" />
+                    <InputError
+                        :message="editErrors.photo || editErrors.photo_url"
+                    />
 
                     <div class="space-y-1.5">
                         <label class="text-xs font-medium">Frame Size</label>

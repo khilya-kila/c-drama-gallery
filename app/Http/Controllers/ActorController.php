@@ -75,7 +75,7 @@ class ActorController extends Controller
             $user->favoriteActors()->syncWithoutDetaching([$actor->id]);
         }
 
-        $this->storeGalleryPhotos($request, $actor);
+        $this->storeGalleryPhotos($request, $actor, $validated['gallery_links'] ?? []);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -123,7 +123,7 @@ class ActorController extends Controller
             }
         }
 
-        $this->storeGalleryPhotos($request, $actor);
+        $this->storeGalleryPhotos($request, $actor, $validated['gallery_links'] ?? []);
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -170,21 +170,46 @@ class ActorController extends Controller
         return to_route('actors.index');
     }
 
-    private function storeGalleryPhotos(Request $request, Actor $actor): void
+    /**
+     * @param  array<int, string>  $links
+     */
+    private function storeGalleryPhotos(Request $request, Actor $actor, array $links = []): void
     {
         $files = $request->file('gallery_photos', []);
-        if (! is_array($files) || count($files) === 0) {
+        $hasFiles = is_array($files) && count($files) > 0;
+        $hasLinks = count($links) > 0;
+
+        if (! $hasFiles && ! $hasLinks) {
             return;
         }
 
         $nextSort = ((int) $actor->photos()->max('sort_order')) + 1;
-        foreach ($files as $index => $file) {
+        $offset = 0;
+
+        if ($hasFiles) {
+            foreach ($files as $file) {
+                $actor->photos()->create([
+                    'path' => MediaHelper::storeUploaded($file, 'actors/gallery'),
+                    'media_type' => ActorPhoto::detectMediaType($file),
+                    'layout_size' => 'portrait',
+                    'sort_order' => $nextSort + $offset,
+                ]);
+                $offset++;
+            }
+        }
+
+        foreach ($links as $url) {
+            $trimmed = trim($url);
+            if ($trimmed === '') {
+                continue;
+            }
             $actor->photos()->create([
-                'path' => MediaHelper::storeUploaded($file, 'actors/gallery'),
-                'media_type' => ActorPhoto::detectMediaType($file),
+                'path' => $trimmed,
+                'media_type' => ActorPhoto::detectMediaTypeFromUrl($trimmed),
                 'layout_size' => 'portrait',
-                'sort_order' => $nextSort + $index,
+                'sort_order' => $nextSort + $offset,
             ]);
+            $offset++;
         }
     }
 }

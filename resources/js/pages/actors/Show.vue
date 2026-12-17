@@ -74,6 +74,7 @@ const form = reactive({
         props.actor.avatarPosition,
     ) as AvatarPosition,
     gallery_photos: [] as File[],
+    gallery_links: [] as string[],
     remove_photo_ids: [] as number[],
 });
 
@@ -95,6 +96,7 @@ const openEdit = () => {
     form.remove_avatar = false;
     form.avatar_position = normalizeAvatarPosition(props.actor.avatarPosition);
     form.gallery_photos = [];
+    form.gallery_links = [];
     form.remove_photo_ids = [];
     revokePreviewBlob();
     avatarPreview.value = props.actor.avatarUrl ?? null;
@@ -142,6 +144,10 @@ const submitEdit = () => {
 
     if (form.gallery_photos.length > 0) {
         payload.gallery_photos = form.gallery_photos;
+    }
+
+    if (form.gallery_links.length > 0) {
+        payload.gallery_links = form.gallery_links;
     }
 
     if (form.remove_photo_ids.length > 0) {
@@ -385,10 +391,14 @@ const confirmDelete = () => {
 
                     <ActorGalleryField
                         v-model:new-files="form.gallery_photos"
+                        v-model:new-links="form.gallery_links"
                         v-model:removed-photo-ids="form.remove_photo_ids"
                         :existing-photos="actor.photos ?? []"
                         :error="
-                            errors.gallery_photos || errors['gallery_photos.0']
+                            errors.gallery_photos ||
+                            errors['gallery_photos.0'] ||
+                            errors.gallery_links ||
+                            errors['gallery_links.0']
                         "
                     />
 

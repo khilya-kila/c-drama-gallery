@@ -247,3 +247,80 @@ test('actor media album supports gif and video uploads, custom landscape/feature
     expect($actor->photos[0]->fresh()->layout_size)->toBe('landscape');
     expect($actor->photos[0]->fresh()->caption)->toBe('Renamed GIF');
 });
+
+test('user can add, update, promote to profile, and delete actor media using external URLs', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $actor = Actor::create([
+        'created_by_user_id' => $user->id,
+        'name' => 'Tan Jianci',
+        'chinese_name' => '檀健次',
+    ]);
+
+    // Add via actor.photos.store with links (image, GIF, and video)
+    $this->post(route('actors.photos.store', $actor), [
+        'links' => [
+            [
+                'url' => 'https://cdn.example.com/photos/xiangliu.jpg',
+                'caption' => 'Xiang Liu portrait',
+                'layout_size' => 'portrait',
+            ],
+            [
+                'url' => 'https://cdn.example.com/clips/stage-cut.mp4',
+                'caption' => 'Stage clip',
+                'layout_size' => 'banner',
+            ],
+            [
+                'url' => 'https://cdn.example.com/media/123456',
+                'media_type' => 'video',
+                'caption' => 'CDN video without extension',
+                'layout_size' => 'landscape',
+            ],
+        ],
+    ])->assertRedirect();
+
+    $actor->load('photos');
+    expect($actor->photos)->toHaveCount(3);
+    expect($actor->photos[0]->url())->toBe('https://cdn.example.com/photos/xiangliu.jpg');
+    expect($actor->photos[0]->media_type)->toBe('image');
+    expect($actor->photos[1]->media_type)->toBe('video');
+    expect($actor->photos[1]->layout_size)->toBe('banner');
+    expect($actor->photos[2]->media_type)->toBe('video');
+    expect($actor->photos[2]->layout_size)->toBe('landscape');
+
+    // Update link URL & media type
+    $this->put(route('actors.photos.update', [$actor, $actor->photos[0]]), [
+        'photo_url' => 'https://cdn.example.com/photos/shenyi.gif',
+        'caption' => 'Shen Yi GIF',
+        'layout_size' => 'square',
+    ])->assertRedirect();
+
+    $updated = $actor->photos[0]->fresh();
+    expect($updated->path)->toBe('https://cdn.example.com/photos/shenyi.gif');
+    expect($updated->media_type)->toBe('image');
+    expect($updated->layout_size)->toBe('square');
+
+    // Promote external URL photo as main profile photo
+    $this->patch(route('actors.photos.set-profile', [$actor, $updated]))
+        ->assertRedirect();
+
+    expect($actor->fresh()->avatarUrl())->toBe('https://cdn.example.com/photos/shenyi.gif');
+
+    // Adding via gallery_links on actor update also works
+    $this->put(route('actors.update', $actor), [
+        'name' => 'Tan Jianci',
+        'gallery_links' => ['https://cdn.example.com/photos/extra.webp'],
+    ])->assertRedirect();
+
+    expect($actor->photos()->count())->toBe(4);
+    expect($actor->photos()->reorder('id', 'desc')->first()->path)->toBe('https://cdn.example.com/photos/extra.webp');
+
+    // Deleting an external-URL item deletes the DB record without touching Storage
+    $this->delete(route('actors.photos.destroy', [$actor, $updated]))
+        ->assertRedirect();
+
+    expect(ActorPhoto::find($updated->id))->toBeNull();
+});
