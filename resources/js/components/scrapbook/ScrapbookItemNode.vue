@@ -16,6 +16,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     select: [item: ScrapbookCanvasItem];
     edit: [item: ScrapbookCanvasItem];
+    'history-start': [];
+    'history-end': [];
     'update-item': [updated: ScrapbookCanvasItem];
 }>();
 
@@ -27,6 +29,7 @@ const startDrag = (event: PointerEvent) => {
         return;
     }
 
+    emit('history-start');
     emit('select', props.item);
     event.stopPropagation();
     const startX = event.clientX;
@@ -47,16 +50,20 @@ const startDrag = (event: PointerEvent) => {
     const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        emit('history-end');
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 };
 
 const startResize = (event: PointerEvent) => {
     if (!props.editable) {
         return;
     }
+    emit('history-start');
     event.stopPropagation();
     event.preventDefault();
 
@@ -78,23 +85,27 @@ const startResize = (event: PointerEvent) => {
     const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        emit('history-end');
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 };
 
 const startRotate = (event: PointerEvent) => {
     if (!props.editable) {
         return;
     }
-    event.stopPropagation();
-    event.preventDefault();
-
     const target = (event.currentTarget as HTMLElement).parentElement;
     if (!target) {
         return;
     }
+    emit('history-start');
+    event.stopPropagation();
+    event.preventDefault();
+
     const rect = target.getBoundingClientRect();
     const centerX = rect.left + rect.width / 2;
     const centerY = rect.top + rect.height / 2;
@@ -119,10 +130,13 @@ const startRotate = (event: PointerEvent) => {
     const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        emit('history-end');
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 };
 
 const noteClasses = computed(() => {

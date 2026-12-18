@@ -82,6 +82,12 @@ const props = defineProps<{
     savedOsts: OstItem[];
 }>();
 
+type SpreadDraftSnapshot = {
+    title: string;
+    paperTheme: ScrapbookPaperTheme;
+    items: ScrapbookCanvasItem[];
+};
+
 const emit = defineEmits<{
     'edit-book': [book: ScrapbookBookItem];
 }>();
@@ -103,6 +109,15 @@ const draftTitle = ref('');
 const draftPaperTheme = ref<ScrapbookPaperTheme>('cream-paper');
 const draftItems = ref<ScrapbookCanvasItem[]>([]);
 const savedSnapshot = ref('');
+const undoHistory = ref<string[]>([]);
+const redoHistory = ref<string[]>([]);
+const historyResetting = ref(false);
+const historyGesture = ref(false);
+const historyTitleFocused = ref(false);
+const canUndo = computed(() => undoHistory.value.length > 0);
+const canRedo = computed(() => redoHistory.value.length > 0);
+let lastHistorySnapshot = '';
+const maxHistoryEntries = 50;
 
 const editorOpen = ref(false);
 const editorMode = ref<'create' | 'edit'>('create');
@@ -128,6 +143,7 @@ const serializeSpread = () =>
     });
 
 const syncDraftFromCurrentPage = () => {
+    historyResetting.value = true;
     const page = currentPage.value;
     selectedItemId.value = null;
     if (!page) {
@@ -135,13 +151,18 @@ const syncDraftFromCurrentPage = () => {
         draftPaperTheme.value = 'cream-paper';
         draftItems.value = [];
         savedSnapshot.value = serializeSpread();
-        return;
+    } else {
+        draftTitle.value = page.title ?? `Spread ${page.pageNumber}`;
+        draftPaperTheme.value = page.paperTheme ?? 'cream-paper';
+        draftItems.value = JSON.parse(JSON.stringify(page.items ?? []));
+        savedSnapshot.value = serializeSpread();
     }
 
-    draftTitle.value = page.title ?? `Spread ${page.pageNumber}`;
-    draftPaperTheme.value = page.paperTheme ?? 'cream-paper';
-    draftItems.value = JSON.parse(JSON.stringify(page.items ?? []));
-    savedSnapshot.value = serializeSpread();
+    undoHistory.value = [];
+    redoHistory.value = [];
+    historyGesture.value = false;
+    lastHistorySnapshot = serializeSpread();
+    historyResetting.value = false;
 };
 
 watch(
@@ -156,6 +177,98 @@ watch(
 );
 
 const isDirty = computed(() => serializeSpread() !== savedSnapshot.value);
+
+const pushUndoSnapshot = (snapshot: string) => {
+    undoHistory.value.push(snapshot);
+    if (undoHistory.value.length > maxHistoryEntries) {
+        undoHistory.value.shift();
+    }
+};
+
+watch(
+    serializeSpread,
+    (snapshot, previousSnapshot) => {
+        if (historyResetting.value) {
+            lastHistorySnapshot = snapshot;
+            return;
+        }
+        if (historyGesture.value || historyTitleFocused.value) {
+            return;
+        }
+        if (snapshot === previousSnapshot) {
+            return;
+        }
+
+        pushUndoSnapshot(previousSnapshot);
+        redoHistory.value = [];
+        lastHistorySnapshot = snapshot;
+    },
+    { flush: 'sync' },
+);
+
+const restoreHistorySnapshot = (snapshot: string) => {
+    historyResetting.value = true;
+    const restored = JSON.parse(snapshot) as SpreadDraftSnapshot;
+    draftTitle.value = restored.title;
+    draftPaperTheme.value = restored.paperTheme;
+    draftItems.value = restored.items;
+    if (!restored.items.some((item) => item.id === selectedItemId.value)) {
+        selectedItemId.value = null;
+    }
+    historyResetting.value = false;
+    lastHistorySnapshot = serializeSpread();
+};
+
+const undo = () => {
+    if (historyGesture.value) {
+        return;
+    }
+    const previousSnapshot = undoHistory.value.pop();
+    if (!previousSnapshot) {
+        return;
+    }
+    redoHistory.value.push(serializeSpread());
+    restoreHistorySnapshot(previousSnapshot);
+};
+
+const redo = () => {
+    if (historyGesture.value) {
+        return;
+    }
+    const nextSnapshot = redoHistory.value.pop();
+    if (!nextSnapshot) {
+        return;
+    }
+    pushUndoSnapshot(serializeSpread());
+    restoreHistorySnapshot(nextSnapshot);
+};
+
+const startHistoryGesture = () => {
+    historyGesture.value = true;
+};
+
+const endHistoryGesture = () => {
+    if (!historyGesture.value) {
+        return;
+    }
+    historyGesture.value = false;
+    const currentSnapshot = serializeSpread();
+    if (currentSnapshot !== lastHistorySnapshot) {
+        pushUndoSnapshot(lastHistorySnapshot);
+        redoHistory.value = [];
+    }
+    lastHistorySnapshot = currentSnapshot;
+};
+
+const finishTitleInput = () => {
+    historyTitleFocused.value = false;
+    const currentSnapshot = serializeSpread();
+    if (currentSnapshot !== lastHistorySnapshot) {
+        pushUndoSnapshot(lastHistorySnapshot);
+        redoHistory.value = [];
+        lastHistorySnapshot = currentSnapshot;
+    }
+};
 
 const selectedItem = computed(
     () =>
@@ -224,8 +337,37 @@ const handleKeyDown = (event: KeyboardEvent) => {
     const isTyping =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT';
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
     if (isTyping) {
+        return;
+    }
+
+    if (
+        editable.value &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'z'
+    ) {
+        if (event.shiftKey) {
+            if (canRedo.value) {
+                event.preventDefault();
+                redo();
+            }
+        } else if (canUndo.value) {
+            event.preventDefault();
+            undo();
+        }
+        return;
+    }
+
+    if (
+        editable.value &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'y' &&
+        canRedo.value
+    ) {
+        event.preventDefault();
+        redo();
         return;
     }
 
@@ -524,18 +666,22 @@ const saveSpread = () => {
     if (!page) {
         return;
     }
+    const snapshot = serializeSpread();
+    const savedDraft = JSON.parse(snapshot) as SpreadDraftSnapshot;
     saving.value = true;
     router.put(
         updatePage(page.id).url,
         {
-            title: draftTitle.value.trim() || `Spread ${page.pageNumber}`,
-            paper_theme: draftPaperTheme.value,
-            items: draftItems.value,
+            title: savedDraft.title.trim() || `Spread ${page.pageNumber}`,
+            paper_theme: savedDraft.paperTheme,
+            items: savedDraft.items,
         },
         {
             preserveScroll: true,
             onSuccess: () => {
-                savedSnapshot.value = serializeSpread();
+                if (currentPage.value?.id === page.id) {
+                    savedSnapshot.value = snapshot;
+                }
             },
             onError: () => {
                 toast.error('Could not save scrapbook spread.');
@@ -773,6 +919,28 @@ const confirmDeleteBook = () => {
                         <span>Cover</span>
                     </BaseButton>
                     <BaseButton
+                        variant="outline"
+                        size="sm"
+                        :disabled="!canUndo"
+                        title="Undo (Ctrl+Z)"
+                        aria-label="Undo last scrapbook edit"
+                        @click="undo"
+                    >
+                        <RotateCcw class="size-3.5" />
+                        <span>Undo</span>
+                    </BaseButton>
+                    <BaseButton
+                        variant="outline"
+                        size="sm"
+                        :disabled="!canRedo"
+                        title="Redo (Ctrl+Shift+Z)"
+                        aria-label="Redo scrapbook edit"
+                        @click="redo"
+                    >
+                        <RotateCw class="size-3.5" />
+                        <span>Redo</span>
+                    </BaseButton>
+                    <BaseButton
                         variant="ghost"
                         size="sm"
                         class="text-muted-foreground hover:text-destructive"
@@ -860,6 +1028,8 @@ const confirmDeleteBook = () => {
                         aria-label="Spread title"
                         placeholder="Spread title..."
                         class="h-8 w-40 rounded-full border border-border/80 bg-background/80 px-3 text-xs text-foreground"
+                        @focus="historyTitleFocused = true"
+                        @blur="finishTitleInput"
                     />
                     <div class="flex items-center gap-1.5">
                         <Palette class="size-3.5 text-muted-foreground" />
@@ -1212,6 +1382,8 @@ const confirmDeleteBook = () => {
                         :scale="canvasScale"
                         :is-dark-paper="activePaperInfo.isDark"
                         @select="selectedItemId = $event.id"
+                        @history-start="startHistoryGesture"
+                        @history-end="endHistoryGesture"
                         @edit="openEditElement"
                         @update-item="updateItem"
                     />
