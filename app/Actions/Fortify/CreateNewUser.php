@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -23,9 +24,15 @@ class CreateNewUser implements CreatesNewUsers
             $input['name'] = $this->normalizeName($input['name']);
         }
 
+        if (config('fortify.lowercase_usernames') && isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = Str::lower($input['email']);
+        }
+
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+        ], [
+            'email.unique' => 'This email is already registered. Please log in or use a different email.',
         ])->validate();
 
         return User::create([
