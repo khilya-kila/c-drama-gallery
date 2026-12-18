@@ -167,7 +167,7 @@ const collectionStats = computed(() => [
                         Your Drama Diary
                     </p>
                     <h1
-                        class="mt-1 font-editorial text-3xl font-semibold text-foreground sm:text-4xl"
+                        class="font-editorial mt-1 text-3xl font-semibold text-foreground sm:text-4xl"
                     >
                         Statistics
                     </h1>
@@ -195,7 +195,7 @@ const collectionStats = computed(() => [
                             {{ metric.label }}
                         </p>
                         <p
-                            class="mt-2 font-editorial text-3xl font-semibold text-foreground"
+                            class="font-editorial mt-2 text-3xl font-semibold text-foreground"
                         >
                             {{ metric.value.toLocaleString() }}
                         </p>
@@ -263,7 +263,9 @@ const collectionStats = computed(() => [
                                 class="size-2.5 shrink-0 rounded-full"
                                 :class="item.color"
                             />
-                            <span class="truncate text-xs text-muted-foreground">
+                            <span
+                                class="truncate text-xs text-muted-foreground"
+                            >
                                 {{ item.label }}
                             </span>
                         </span>
@@ -301,9 +303,7 @@ const collectionStats = computed(() => [
                         >
                             {{ month.count }}
                         </span>
-                        <div
-                            class="flex h-24 w-full items-end justify-center"
-                        >
+                        <div class="flex h-24 w-full items-end justify-center">
                             <div
                                 class="w-full max-w-10 rounded-t-lg bg-gradient-to-t from-primary/65 to-primary transition-all"
                                 :style="{
@@ -419,12 +419,17 @@ const collectionStats = computed(() => [
 
         <section class="grid gap-4 lg:grid-cols-3">
             <BaseCard padding="md">
-                <h2 class="font-editorial text-lg font-semibold text-foreground">
+                <h2
+                    class="font-editorial text-lg font-semibold text-foreground"
+                >
                     Platforms in Your Library
                 </h2>
-                <div v-if="platformBreakdown.length" class="mt-3 space-y-2.5">
+                <div
+                    v-if="platformBreakdown.length"
+                    class="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-2"
+                >
                     <div
-                        v-for="platform in platformBreakdown.slice(0, 5)"
+                        v-for="platform in platformBreakdown"
                         :key="platform.name"
                         class="flex items-center gap-2"
                     >
@@ -456,10 +461,12 @@ const collectionStats = computed(() => [
             </BaseCard>
 
             <BaseCard padding="md">
-                <h2 class="font-editorial text-lg font-semibold text-foreground">
+                <h2
+                    class="font-editorial text-lg font-semibold text-foreground"
+                >
                     Story Settings
                 </h2>
-                <div class="mt-3 space-y-3">
+                <div v-if="settingBreakdown.length" class="mt-3 space-y-3">
                     <div
                         v-for="setting in settingBreakdown"
                         :key="setting.name"
@@ -475,15 +482,23 @@ const collectionStats = computed(() => [
                         </span>
                     </div>
                 </div>
+                <p v-else class="mt-3 text-xs text-muted-foreground">
+                    No story setting data yet.
+                </p>
             </BaseCard>
 
             <BaseCard padding="md">
-                <h2 class="font-editorial text-lg font-semibold text-foreground">
+                <h2
+                    class="font-editorial text-lg font-semibold text-foreground"
+                >
                     Release Years
                 </h2>
-                <div v-if="yearBreakdown.length" class="mt-3 space-y-2.5">
+                <div
+                    v-if="yearBreakdown.length"
+                    class="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-2"
+                >
                     <div
-                        v-for="year in yearBreakdown.slice(0, 5)"
+                        v-for="year in yearBreakdown"
                         :key="year.year"
                         class="flex items-center gap-2"
                     >

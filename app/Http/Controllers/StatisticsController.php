@@ -3,10 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\LibraryEntry;
-use App\Models\Ost;
-use App\Models\Quote;
-use App\Models\Review;
-use App\Models\ScrapbookEntry;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,8 +13,7 @@ class StatisticsController extends Controller
     {
         $user = $request->user();
 
-        $entries = LibraryEntry::query()
-            ->where('user_id', $user->id)
+        $entries = $user->libraryEntries()
             ->with(['drama.genres', 'drama.actors'])
             ->get();
 
@@ -27,35 +22,36 @@ class StatisticsController extends Controller
         $planToWatchCount = $entries->where('status', 'plan_to_watch')->count();
         $favoritesCount = $entries->where('is_favorite', true)->count();
 
-        $episodesWatched = $entries->sum(function (LibraryEntry $entry): int {
-            if ($entry->status === 'completed') {
-                return (int) ($entry->drama->total_episodes ?: $entry->watched_episodes);
-            }
-            if ($entry->status === 'watching') {
-                return (int) $entry->watched_episodes;
-            }
-
-            return 0;
-        });
+        $episodesWatched = $entries
+            ->whereIn('status', ['watching', 'completed'])
+            ->sum('watched_episodes');
 
         $genreMap = [];
-        $settingMap = ['Historical' => 0, 'Modern' => 0];
+        $settingMap = [];
         $platformMap = [];
         $yearMap = [];
         $actorMap = [];
+        $missingPlatformCount = 0;
+        $missingYearCount = 0;
 
         foreach ($entries as $entry) {
             $drama = $entry->drama;
-            $setting = $drama->setting ?: 'Historical';
-            $settingMap[$setting] = ($settingMap[$setting] ?? 0) + 1;
-
-            if ($drama->platform) {
-                $platformMap[$drama->platform] = ($platformMap[$drama->platform] ?? 0) + 1;
+            if ($drama->setting !== null && $drama->setting !== '') {
+                $settingMap[$drama->setting] = ($settingMap[$drama->setting] ?? 0) + 1;
             }
 
-            if ($drama->release_year) {
+            $platform = trim((string) $drama->platform);
+            if ($platform !== '') {
+                $platformMap[$platform] = ($platformMap[$platform] ?? 0) + 1;
+            } else {
+                $missingPlatformCount++;
+            }
+
+            if ($drama->release_year !== null) {
                 $yearKey = (string) $drama->release_year;
                 $yearMap[$yearKey] = ($yearMap[$yearKey] ?? 0) + 1;
+            } else {
+                $missingYearCount++;
             }
 
             foreach ($drama->genres as $genre) {
@@ -77,10 +73,25 @@ class StatisticsController extends Controller
         }
 
         arsort($genreMap);
+        arsort($settingMap);
         arsort($platformMap);
         krsort($yearMap);
         usort($actorMap, fn (array $a, array $b): int => $b['dramaCount'] <=> $a['dramaCount']
             ?: strcasecmp($a['name'], $b['name']));
+
+        $platformBreakdown = collect($platformMap)
+            ->map(fn (int $count, string $name) => ['name' => $name, 'count' => $count])
+            ->values();
+        if ($missingPlatformCount > 0) {
+            $platformBreakdown->push(['name' => 'Not recorded', 'count' => $missingPlatformCount]);
+        }
+
+        $yearBreakdown = collect($yearMap)
+            ->map(fn (int $count, int|string $year) => ['year' => (string) $year, 'count' => $count])
+            ->values();
+        if ($missingYearCount > 0) {
+            $yearBreakdown->push(['year' => 'Not recorded', 'count' => $missingYearCount]);
+        }
 
         $firstMonth = now()->startOfMonth()->subMonths(5);
         $monthlyActivity = collect(range(0, 5))
@@ -106,10 +117,10 @@ class StatisticsController extends Controller
                 'planToWatchCount' => $planToWatchCount,
                 'favoritesCount' => $favoritesCount,
                 'episodesWatched' => $episodesWatched,
-                'reviewsCount' => Review::query()->where('user_id', $user->id)->count(),
-                'scrapbookCount' => ScrapbookEntry::query()->where('user_id', $user->id)->count(),
-                'quotesCount' => Quote::query()->where('user_id', $user->id)->count(),
-                'ostsCount' => Ost::query()->where('user_id', $user->id)->count(),
+                'reviewsCount' => $user->reviews()->count(),
+                'scrapbookCount' => $user->scrapbookEntries()->count(),
+                'quotesCount' => $user->quotes()->count(),
+                'ostsCount' => $user->osts()->count(),
                 'favoriteActorsCount' => $user->favoriteActors()->count(),
             ],
             'genreBreakdown' => collect($genreMap)
@@ -118,12 +129,8 @@ class StatisticsController extends Controller
             'settingBreakdown' => collect($settingMap)
                 ->map(fn (int $count, string $name) => ['name' => $name, 'count' => $count])
                 ->values(),
-            'platformBreakdown' => collect($platformMap)
-                ->map(fn (int $count, string $name) => ['name' => $name, 'count' => $count])
-                ->values(),
-            'yearBreakdown' => collect($yearMap)
-                ->map(fn (int $count, int|string $year) => ['year' => (string) $year, 'count' => $count])
-                ->values(),
+            'platformBreakdown' => $platformBreakdown,
+            'yearBreakdown' => $yearBreakdown,
             'actorBreakdown' => collect($actorMap)->take(5)->values(),
             'monthlyActivity' => $monthlyActivity,
         ]);
