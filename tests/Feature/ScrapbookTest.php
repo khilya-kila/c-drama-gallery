@@ -382,3 +382,124 @@ test('auto-populated scrapbook includes all review stills across spreads', funct
         expect($generatedImageUrls)->toContain($stillUrl);
     }
 });
+
+test('user can move a scrapbook item between spreads without losing unsaved edits', function () {
+    $user = User::factory()->create();
+    $book = ScrapbookBook::create([
+        'user_id' => $user->id,
+        'title' => 'The Untamed Journal',
+        'cover_theme' => 'deep-plum',
+    ]);
+    $source = ScrapbookPage::create([
+        'scrapbook_book_id' => $book->id,
+        'page_number' => 1,
+        'title' => 'Opening Spread',
+        'paper_theme' => 'cream-paper',
+        'items' => [
+            [
+                'id' => 'moving-note',
+                'type' => 'note',
+                'x' => 100,
+                'y' => 120,
+                'width' => 220,
+                'height' => 150,
+                'rotation' => 0,
+                'zIndex' => 2,
+                'data' => ['text' => 'Keep this memory'],
+            ],
+            [
+                'id' => 'remaining-note',
+                'type' => 'note',
+                'x' => 420,
+                'y' => 120,
+                'width' => 220,
+                'height' => 150,
+                'rotation' => 0,
+                'zIndex' => 3,
+                'data' => ['text' => 'Stay on this spread'],
+            ],
+        ],
+    ]);
+    $destination = ScrapbookPage::create([
+        'scrapbook_book_id' => $book->id,
+        'page_number' => 2,
+        'title' => 'Favorite Scenes',
+        'paper_theme' => 'dot-grid',
+        'items' => [
+            [
+                'id' => 'existing-note',
+                'type' => 'note',
+                'x' => 100,
+                'y' => 120,
+                'width' => 220,
+                'height' => 150,
+                'rotation' => 0,
+                'zIndex' => 4,
+                'data' => ['text' => 'Already here'],
+            ],
+        ],
+    ]);
+
+    $payload = [
+        'title' => 'Edited Opening Spread',
+        'paper_theme' => 'blush-petal',
+        'items' => $source->items,
+        'item_id' => 'moving-note',
+        'target_page_id' => $destination->id,
+        'target_x' => 490,
+        'target_y' => 280,
+    ];
+
+    $this->actingAs($user)
+        ->put(route('scrapbook.pages.move-item', $source), [
+            ...$payload,
+            'item_id' => 'missing-item',
+        ])
+        ->assertSessionHasErrors('item_id');
+
+    expect($source->fresh()->items)->toHaveCount(2);
+    expect($destination->fresh()->items)->toHaveCount(1);
+
+    $this->actingAs($user)
+        ->put(route('scrapbook.pages.move-item', $source), $payload)
+        ->assertSessionHasNoErrors();
+
+    expect($source->fresh()->title)->toBe('Edited Opening Spread');
+    expect($source->fresh()->paper_theme)->toBe('blush-petal');
+    expect($source->fresh()->items)->toHaveCount(1);
+    expect($source->fresh()->items[0]['id'])->toBe('remaining-note');
+
+    $movedItems = $destination->fresh()->items;
+    expect($movedItems)->toHaveCount(2);
+    expect($movedItems[1]['id'])->toBe('moving-note');
+    expect($movedItems[1]['x'])->toBe(490);
+    expect($movedItems[1]['y'])->toBe(280);
+    expect($movedItems[1]['zIndex'])->toBe(5);
+
+    $otherUser = User::factory()->create();
+    $otherBook = ScrapbookBook::create([
+        'user_id' => $otherUser->id,
+        'title' => 'Another Journal',
+        'cover_theme' => 'rose-linen',
+    ]);
+    $otherPage = ScrapbookPage::create([
+        'scrapbook_book_id' => $otherBook->id,
+        'page_number' => 1,
+        'title' => 'Private Spread',
+        'paper_theme' => 'cream-paper',
+        'items' => [],
+    ]);
+
+    $this->put(route('scrapbook.pages.move-item', $source), [
+        'title' => 'Edited Opening Spread',
+        'paper_theme' => 'blush-petal',
+        'items' => $source->fresh()->items,
+        'item_id' => 'remaining-note',
+        'target_page_id' => $otherPage->id,
+        'target_x' => 490,
+        'target_y' => 280,
+    ])->assertNotFound();
+
+    expect($source->fresh()->items)->toHaveCount(1);
+    expect($otherPage->fresh()->items)->toBe([]);
+});

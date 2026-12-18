@@ -80,6 +80,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('scrapbook/books/{book}', [ScrapbookBookController::class, 'destroy'])->name('scrapbook.books.destroy');
 
     Route::post('scrapbook/books/{book}/pages', [ScrapbookPageController::class, 'store'])->name('scrapbook.pages.store');
+    Route::put('scrapbook/pages/{page}/move-item', [ScrapbookPageController::class, 'moveItem'])->name('scrapbook.pages.move-item');
     Route::put('scrapbook/pages/{page}', [ScrapbookPageController::class, 'update'])->name('scrapbook.pages.update');
     Route::delete('scrapbook/pages/{page}', [ScrapbookPageController::class, 'destroy'])->name('scrapbook.pages.destroy');
 

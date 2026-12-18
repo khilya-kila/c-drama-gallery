@@ -94,6 +94,7 @@ const customEmojiInput = ref('');
 const stickerUrlInput = ref('');
 const uploadingSticker = ref(false);
 const saving = ref(false);
+const movingItem = ref(false);
 const addingPage = ref(false);
 const deleteBookOpen = ref(false);
 const deletingBook = ref(false);
@@ -516,7 +517,7 @@ const removeSelected = () => {
 };
 
 const saveSpread = () => {
-    if (!editable.value) {
+    if (!editable.value || movingItem.value) {
         return;
     }
     const page = currentPage.value;
@@ -547,7 +548,7 @@ const saveSpread = () => {
 };
 
 const switchToPage = (nextIndex: number) => {
-    if (nextIndex === activePageIndex.value) {
+    if (movingItem.value || nextIndex === activePageIndex.value) {
         return;
     }
     if (editable.value && isDirty.value) {
@@ -556,8 +557,69 @@ const switchToPage = (nextIndex: number) => {
     activePageIndex.value = nextIndex;
 };
 
+const moveSelectedToPage = (event: Event) => {
+    const select = event.target as HTMLSelectElement;
+    const targetPageId = Number(select.value);
+    select.value = '';
+
+    const sourcePage = currentPage.value;
+    const destinationPage = pages.value.find(
+        (page) => page.id === targetPageId,
+    );
+    const item = selectedItem.value;
+    if (
+        !editable.value ||
+        movingItem.value ||
+        !sourcePage ||
+        !destinationPage ||
+        !item ||
+        sourcePage.id === destinationPage.id
+    ) {
+        return;
+    }
+
+    movingItem.value = true;
+    router.put(
+        `${updatePage(sourcePage.id).url}/move-item`,
+        {
+            title: draftTitle.value.trim() || `Spread ${sourcePage.pageNumber}`,
+            paper_theme: draftPaperTheme.value,
+            items: draftItems.value,
+            item_id: item.id,
+            target_page_id: destinationPage.id,
+            target_x: Math.max(0, (SPREAD_WIDTH - item.width) / 2),
+            target_y: Math.max(0, (SPREAD_HEIGHT - item.height) / 2),
+        },
+        {
+            preserveScroll: true,
+            onSuccess: async () => {
+                const destinationIndex = pages.value.findIndex(
+                    (page) => page.id === destinationPage.id,
+                );
+                if (destinationIndex < 0) {
+                    toast.error('Could not find the destination spread.');
+                    return;
+                }
+                activePageIndex.value = destinationIndex;
+                await nextTick();
+                selectedItemId.value = item.id;
+            },
+            onError: (validationErrors) => {
+                toast.error(
+                    validationErrors.target_page_id ??
+                        validationErrors.item_id ??
+                        'Could not move this item.',
+                );
+            },
+            onFinish: () => {
+                movingItem.value = false;
+            },
+        },
+    );
+};
+
 const addSpread = () => {
-    if (!editable.value) {
+    if (!editable.value || movingItem.value) {
         return;
     }
     if (isDirty.value) {
@@ -583,7 +645,7 @@ const addSpread = () => {
 };
 
 const removeCurrentSpread = () => {
-    if (!editable.value) {
+    if (!editable.value || movingItem.value) {
         return;
     }
     const page = currentPage.value;
@@ -957,7 +1019,7 @@ const confirmDeleteBook = () => {
 
             <!-- Selected Item Floating Action Strip -->
             <div
-                v-if="selectedItem && editable"
+                v-if="selectedItem && editable && !movingItem"
                 class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-blush/50 px-3 py-1.5 text-xs"
             >
                 <span class="font-medium text-blush-foreground">
@@ -1013,6 +1075,23 @@ const confirmDeleteBook = () => {
                     >
                         <Copy class="size-3" />
                     </button>
+                    <select
+                        v-if="pages.length > 1"
+                        aria-label="Move selected item to another spread"
+                        class="h-7 max-w-48 cursor-pointer rounded-lg border border-border/70 bg-card px-2 text-xs"
+                        @change="moveSelectedToPage"
+                    >
+                        <option value="">Move to spread…</option>
+                        <option
+                            v-for="(page, index) in pages"
+                            :key="page.id"
+                            :value="page.id"
+                            :disabled="page.id === currentPage?.id"
+                        >
+                            Spread {{ index + 1 }} —
+                            {{ page.title || `Spread ${index + 1}` }}
+                        </option>
+                    </select>
                     <button
                         v-if="selectedItem.type !== 'sticker'"
                         type="button"
@@ -1129,7 +1208,7 @@ const confirmDeleteBook = () => {
                         :key="item.id"
                         :item="item"
                         :selected="selectedItemId === item.id"
-                        :editable="editable"
+                        :editable="editable && !movingItem"
                         :scale="canvasScale"
                         :is-dark-paper="activePaperInfo.isDark"
                         @select="selectedItemId = $event.id"
@@ -1148,7 +1227,7 @@ const confirmDeleteBook = () => {
                 <BaseButton
                     variant="secondary"
                     size="sm"
-                    :disabled="activePageIndex <= 0"
+                    :disabled="activePageIndex <= 0 || movingItem"
                     @click="switchToPage(activePageIndex - 1)"
                 >
                     <ChevronLeft class="size-4" />
@@ -1157,7 +1236,9 @@ const confirmDeleteBook = () => {
                 <BaseButton
                     variant="secondary"
                     size="sm"
-                    :disabled="activePageIndex >= pages.length - 1"
+                    :disabled="
+                        activePageIndex >= pages.length - 1 || movingItem
+                    "
                     @click="switchToPage(activePageIndex + 1)"
                 >
                     <span>Next Spread</span>
