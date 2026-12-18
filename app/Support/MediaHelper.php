@@ -2,7 +2,8 @@
 
 namespace App\Support;
 
-use App\Concerns\HasAvatar;
+use App\Models\Actor;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +62,11 @@ class MediaHelper
     ): array {
         $avatarPath = $currentPath;
         $avatarPosition = $currentPosition;
+        $avatarModel = match ($directory) {
+            'actors' => Actor::class,
+            'avatars' => User::class,
+            default => throw new \InvalidArgumentException("Unsupported avatar directory [{$directory}]."),
+        };
 
         if ($request->boolean('remove_avatar')) {
             self::deleteStored($avatarPath);
@@ -71,9 +77,13 @@ class MediaHelper
         if ($request->hasFile('avatar')) {
             self::deleteStored($avatarPath);
             $avatarPath = self::storeUploaded($request->file('avatar'), $directory);
-            $avatarPosition = HasAvatar::normalizeAvatarPosition($validated['avatar_position'] ?? null);
+            $avatarPosition = $avatarModel::normalizeAvatarPosition($validated['avatar_position'] ?? null);
+        } elseif (! empty($validated['avatar_url'])) {
+            self::deleteStored($avatarPath);
+            $avatarPath = trim((string) $validated['avatar_url']);
+            $avatarPosition = $avatarModel::normalizeAvatarPosition($validated['avatar_position'] ?? null);
         } elseif ($avatarPath && array_key_exists('avatar_position', $validated)) {
-            $avatarPosition = HasAvatar::normalizeAvatarPosition($validated['avatar_position']);
+            $avatarPosition = $avatarModel::normalizeAvatarPosition($validated['avatar_position']);
         }
 
         return [

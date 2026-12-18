@@ -89,6 +89,37 @@ test('user can create, update, favorite, track progress, view detail, and delete
     expect(Drama::find($drama->id))->toBeNull();
 });
 
+test('drama poster and banner accept http image urls', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('dramas.store'), [
+        'english_title' => 'The Moonlit Detective',
+        'status' => 'plan_to_watch',
+        'poster_url' => ' https://images.example.com/poster.jpg ',
+        'banner_url' => 'https://images.example.com/banner.jpg',
+    ])->assertSessionHasNoErrors();
+
+    $drama = Drama::where('english_title', 'The Moonlit Detective')->firstOrFail();
+    expect($drama->poster_path)->toBe('https://images.example.com/poster.jpg');
+    expect($drama->banner_path)->toBe('https://images.example.com/banner.jpg');
+
+    $this->put(route('dramas.update', $drama), [
+        'english_title' => $drama->english_title,
+        'status' => 'plan_to_watch',
+        'poster_url' => 'javascript:alert(1)',
+    ])->assertSessionHasErrors('poster_url');
+
+    $this->put(route('dramas.update', $drama), [
+        'english_title' => $drama->english_title,
+        'status' => 'plan_to_watch',
+        'poster_url' => 'https://images.example.com/updated-poster.jpg',
+    ])->assertSessionHasNoErrors();
+
+    expect($drama->fresh()->poster_path)->toBe('https://images.example.com/updated-poster.jpg');
+    expect($drama->fresh()->banner_path)->toBe('https://images.example.com/banner.jpg');
+});
+
 test('genre CRUD prevents duplicates and warns before deleting genres in use', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
@@ -211,9 +242,38 @@ test('actors and reviews CRUD work and isolate per user', function () {
         'drama_id' => $drama->id,
         'headline' => 'Crimson eclipse',
         'content' => 'Memorable visual storytelling.',
+        'still_urls' => ['https://images.example.com/crimson-eclipse.jpg'],
     ])->assertRedirect();
 
     $review = Review::firstOrFail();
+    expect($review->stills)->toBe(['https://images.example.com/crimson-eclipse.jpg']);
+
+    $this->put(route('reviews.update', $review), [
+        'drama_id' => $drama->id,
+        'headline' => 'Crimson eclipse',
+        'content' => 'Memorable visual storytelling.',
+        'keep_stills' => ['https://images.example.com/crimson-eclipse.jpg'],
+        'still_urls' => ['https://images.example.com/lantern-scene.jpg'],
+    ])->assertSessionHasNoErrors();
+
+    expect($review->fresh()->stills)->toBe([
+        'https://images.example.com/crimson-eclipse.jpg',
+        'https://images.example.com/lantern-scene.jpg',
+    ]);
+
+    $this->put(route('reviews.update', $review), [
+        'drama_id' => $drama->id,
+        'headline' => 'Crimson eclipse',
+        'content' => 'Memorable visual storytelling.',
+        'keep_stills' => $review->fresh()->stills,
+        'still_urls' => [
+            'https://images.example.com/1.jpg',
+            'https://images.example.com/2.jpg',
+            'https://images.example.com/3.jpg',
+            'https://images.example.com/4.jpg',
+            'https://images.example.com/5.jpg',
+        ],
+    ])->assertSessionHasErrors('stills');
 
     // Owner can view review detail page
     $this->get(route('reviews.show', $review))

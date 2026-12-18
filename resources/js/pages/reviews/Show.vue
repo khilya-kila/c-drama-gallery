@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { getDetailSource, withDetailSource } from '@/lib/detailNavigation';
+import { isValidHttpUrl } from '@/lib/actorAlbum';
 import { serializeReviewForm } from '@/lib/reviewForm';
 import { dashboard } from '@/routes';
 import { show as showDrama } from '@/routes/dramas';
@@ -73,10 +74,19 @@ const form = reactive({
     entry_date: props.review.entryDate ?? '',
     keep_stills: [...(props.review.rawStills ?? [])],
     new_stills: [] as File[],
+    new_still_urls: [] as string[],
+    pending_still_url: '',
 });
 
 const newStillPreviews = ref<string[]>([]);
+const stillUrlError = ref('');
 const initialSnapshot = ref('');
+const stillCount = computed(
+    () =>
+        form.keep_stills.length +
+        form.new_stills.length +
+        form.new_still_urls.length,
+);
 
 const isFormDirty = computed(
     () => editOpen.value && serializeReviewForm(form) !== initialSnapshot.value,
@@ -91,29 +101,66 @@ const openEdit = () => {
     form.entry_date = props.review.entryDate ?? '';
     form.keep_stills = [...(props.review.rawStills ?? [])];
     form.new_stills = [];
+    form.new_still_urls = [];
+    form.pending_still_url = '';
     newStillPreviews.value = [];
+    stillUrlError.value = '';
     initialSnapshot.value = serializeReviewForm(form);
     editOpen.value = true;
 };
 
 const handleStillsChange = (event: Event) => {
-    const files = Array.from((event.target as HTMLInputElement).files ?? []);
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
     if (files.length === 0) {
         return;
     }
+    if (stillCount.value + files.length > 6) {
+        errors.value.stills = 'You can attach up to 6 scene stills.';
+        return;
+    }
+    stillUrlError.value = '';
+    delete errors.value.stills;
     form.new_stills.push(...files);
     for (const file of files) {
         newStillPreviews.value.push(URL.createObjectURL(file));
     }
 };
 
+const addStillUrl = () => {
+    const url = form.pending_still_url.trim();
+    stillUrlError.value = '';
+    if (!isValidHttpUrl(url)) {
+        stillUrlError.value = 'Enter a valid http:// or https:// image URL.';
+        return;
+    }
+    if (stillCount.value >= 6) {
+        stillUrlError.value = 'You can attach up to 6 scene stills.';
+        return;
+    }
+
+    form.new_still_urls.push(url);
+    form.pending_still_url = '';
+    delete errors.value.stills;
+    delete errors.value.still_urls;
+    delete errors.value['still_urls.0'];
+};
+
 const removeExistingStill = (index: number) => {
     form.keep_stills.splice(index, 1);
+    delete errors.value.stills;
 };
 
 const removeNewStill = (index: number) => {
     form.new_stills.splice(index, 1);
     newStillPreviews.value.splice(index, 1);
+    delete errors.value.stills;
+};
+
+const removeNewStillUrl = (index: number) => {
+    form.new_still_urls.splice(index, 1);
+    delete errors.value.stills;
 };
 
 const resolvedExistingStillUrl = (raw: string): string =>
@@ -135,6 +182,7 @@ const submitEdit = (guardCallbacks?: {
         entry_date: form.entry_date || null,
         keep_stills: form.keep_stills,
         stills: form.new_stills,
+        still_urls: form.new_still_urls,
     };
 
     router.post(updateReview(props.review.id).url, payload as any, {
@@ -478,10 +526,38 @@ const confirmDelete = () => {
                             </label>
                         </div>
 
+                        <div class="flex gap-2">
+                            <input
+                                v-model="form.pending_still_url"
+                                type="url"
+                                inputmode="url"
+                                placeholder="Paste an image URL"
+                                class="h-9.5 min-w-0 flex-1 rounded-xl border border-border/80 bg-background/80 px-3 text-xs"
+                                @keydown.enter.prevent="addStillUrl"
+                            />
+                            <BaseButton
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                :disabled="stillCount >= 6"
+                                @click="addStillUrl"
+                            >
+                                Add Link
+                            </BaseButton>
+                        </div>
+                        <InputError
+                            :message="
+                                stillUrlError ||
+                                errors.still_urls ||
+                                errors['still_urls.0']
+                            "
+                        />
+
                         <div
                             v-if="
                                 form.keep_stills.length > 0 ||
-                                newStillPreviews.length > 0
+                                newStillPreviews.length > 0 ||
+                                form.new_still_urls.length > 0
                             "
                             class="grid grid-cols-3 gap-2"
                         >
@@ -516,6 +592,24 @@ const confirmDelete = () => {
                                 <button
                                     type="button"
                                     @click="removeNewStill(idx)"
+                                    class="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
+                                >
+                                    <X class="size-3" />
+                                </button>
+                            </div>
+                            <div
+                                v-for="(still, idx) in form.new_still_urls"
+                                :key="`url-${idx}-${still}`"
+                                class="relative h-20 overflow-hidden rounded-xl border"
+                            >
+                                <img
+                                    :src="still"
+                                    alt="Linked scene still preview"
+                                    class="size-full object-cover"
+                                />
+                                <button
+                                    type="button"
+                                    @click="removeNewStillUrl(idx)"
                                     class="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
                                 >
                                     <X class="size-3" />

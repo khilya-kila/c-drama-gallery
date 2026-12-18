@@ -9,6 +9,7 @@ export type ActorFormState = {
     bio: string;
     is_favorite: boolean;
     avatar: File | null;
+    avatar_url: string;
     remove_avatar: boolean;
     avatar_position: AvatarPosition;
     gallery_photos: File[];
@@ -30,6 +31,7 @@ export function serializeActorForm(
         avatar: form.avatar
             ? `${form.avatar.name}:${form.avatar.size}:${form.avatar.lastModified}`
             : null,
+        avatar_url: form.avatar_url.trim(),
         remove_avatar: Boolean(form.remove_avatar),
         avatar_position: normalizeAvatarPosition(form.avatar_position),
         gallery_photos: form.gallery_photos.map(

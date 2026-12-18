@@ -14,10 +14,13 @@ class UpdateActorRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $avatarUrl = $this->input('avatar_url');
+
         $this->merge([
             'is_favorite' => $this->boolean('is_favorite'),
             'remove_avatar' => $this->boolean('remove_avatar'),
             'birth_date' => $this->input('birth_date') === '' ? null : $this->input('birth_date'),
+            'avatar_url' => is_string($avatarUrl) && trim($avatarUrl) !== '' ? trim($avatarUrl) : null,
         ]);
     }
 
@@ -30,6 +33,7 @@ class UpdateActorRequest extends FormRequest
             'name' => ['required', 'string', 'max:160'],
             'chinese_name' => ['nullable', 'string', 'max:160'],
             'avatar' => ['nullable', 'image', 'max:4096'],
+            'avatar_url' => ['nullable', 'url:http,https', 'max:2000'],
             'remove_avatar' => ['boolean'],
             ...Actor::avatarPositionRules(),
             'gallery_photos' => ['nullable', 'array', 'max:12'],

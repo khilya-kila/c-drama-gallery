@@ -43,6 +43,26 @@ test('actor supports a main profile photo alongside multiple gallery photos on d
         );
 });
 
+test('actor profile avatar accepts and updates to an http image url', function () {
+    $user = User::factory()->create();
+    $this->actingAs($user);
+
+    $this->post(route('actors.store'), [
+        'name' => 'Zhao Jinmai',
+        'avatar_url' => ' https://images.example.com/zhao-jinmai.jpg ',
+    ])->assertSessionHasNoErrors();
+
+    $actor = Actor::where('name', 'Zhao Jinmai')->firstOrFail();
+    expect($actor->avatar_path)->toBe('https://images.example.com/zhao-jinmai.jpg');
+
+    $this->put(route('actors.update', $actor), [
+        'name' => 'Zhao Jinmai',
+        'avatar_url' => 'https://images.example.com/zhao-jinmai-new.jpg',
+    ])->assertSessionHasNoErrors();
+
+    expect($actor->fresh()->avatar_path)->toBe('https://images.example.com/zhao-jinmai-new.jpg');
+});
+
 test('user can add, update, promote to profile, and delete actor gallery photos', function () {
     Storage::fake('public');
 

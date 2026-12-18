@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreReviewRequest extends FormRequest
 {
@@ -14,8 +15,17 @@ class StoreReviewRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $stillUrls = $this->input('still_urls', []);
+        if (is_array($stillUrls)) {
+            $stillUrls = array_map(
+                static fn ($url) => is_string($url) ? trim($url) : $url,
+                $stillUrls,
+            );
+        }
+
         $this->merge([
             'entry_date' => $this->input('entry_date') === '' ? null : $this->input('entry_date'),
+            'still_urls' => $stillUrls,
         ]);
     }
 
@@ -38,6 +48,22 @@ class StoreReviewRequest extends FormRequest
             'entry_date' => ['nullable', 'date'],
             'stills' => ['nullable', 'array', 'max:6'],
             'stills.*' => ['image', 'max:4096'],
+            'still_urls' => ['nullable', 'array'],
+            'still_urls.*' => ['required', 'url:http,https', 'max:2000'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $uploads = $this->file('stills', []);
+            $urls = $this->input('still_urls', []);
+            $total = (is_array($uploads) ? count($uploads) : 0)
+                + (is_array($urls) ? count($urls) : 0);
+
+            if ($total > 6) {
+                $validator->errors()->add('stills', 'You can attach up to 6 scene stills.');
+            }
+        });
     }
 }

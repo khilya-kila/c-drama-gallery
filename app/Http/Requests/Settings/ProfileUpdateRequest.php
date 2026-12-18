@@ -17,6 +17,8 @@ class ProfileUpdateRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $avatarUrl = $this->input('avatar_url');
+
         if (is_string($this->input('name'))) {
             $this->merge(['name' => $this->normalizeName($this->input('name'))]);
         }
@@ -32,6 +34,7 @@ class ProfileUpdateRequest extends FormRequest
 
         $this->merge([
             'remove_avatar' => $this->boolean('remove_avatar'),
+            'avatar_url' => is_string($avatarUrl) && trim($avatarUrl) !== '' ? trim($avatarUrl) : null,
         ]);
     }
 
@@ -46,6 +49,7 @@ class ProfileUpdateRequest extends FormRequest
             ...$this->profileRules($this->user()->id),
             'bio' => $this->bioRules(),
             'avatar' => ['nullable', 'image', 'max:4096'],
+            'avatar_url' => ['nullable', 'url:http,https', 'max:2000'],
             'remove_avatar' => ['boolean'],
             ...HasAvatar::avatarPositionRules(),
         ];

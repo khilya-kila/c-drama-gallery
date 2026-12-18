@@ -116,10 +116,10 @@ class DramaController extends Controller
 
         $posterPath = $request->hasFile('poster')
             ? MediaHelper::storeUploaded($request->file('poster'), 'posters')
-            : null;
+            : ($validated['poster_url'] ?? null);
         $bannerPath = $request->hasFile('banner')
             ? MediaHelper::storeUploaded($request->file('banner'), 'banners')
-            : null;
+            : ($validated['banner_url'] ?? null);
 
         $drama = DB::transaction(function () use ($user, $validated, $posterPath, $bannerPath): Drama {
             $drama = Drama::create([
@@ -190,6 +190,9 @@ class DramaController extends Controller
         if ($request->hasFile('poster')) {
             MediaHelper::deleteStored($posterPath);
             $posterPath = MediaHelper::storeUploaded($request->file('poster'), 'posters');
+        } elseif (! empty($validated['poster_url'])) {
+            MediaHelper::deleteStored($posterPath);
+            $posterPath = $validated['poster_url'];
         }
 
         $bannerPath = $drama->banner_path;
@@ -200,6 +203,9 @@ class DramaController extends Controller
         if ($request->hasFile('banner')) {
             MediaHelper::deleteStored($bannerPath);
             $bannerPath = MediaHelper::storeUploaded($request->file('banner'), 'banners');
+        } elseif (! empty($validated['banner_url'])) {
+            MediaHelper::deleteStored($bannerPath);
+            $bannerPath = $validated['banner_url'];
         }
 
         DB::transaction(function () use ($drama, $entry, $validated, $posterPath, $bannerPath): void {

@@ -84,7 +84,9 @@ const form = reactive({
     genre_ids: [] as number[],
     cast: [] as CastFormRow[],
     poster: null as File | null,
+    poster_url: '',
     banner: null as File | null,
+    banner_url: '',
     remove_poster: false,
     remove_banner: false,
 });
@@ -116,9 +118,11 @@ const serializeForm = (): string =>
         poster: form.poster
             ? `${form.poster.name}:${form.poster.size}:${form.poster.lastModified}`
             : null,
+        poster_url: form.poster_url.trim(),
         banner: form.banner
             ? `${form.banner.name}:${form.banner.size}:${form.banner.lastModified}`
             : null,
+        banner_url: form.banner_url.trim(),
         remove_poster: form.remove_poster,
         remove_banner: form.remove_banner,
     });
@@ -131,7 +135,9 @@ const resetFormFromProps = () => {
     errors.value = {};
     selectedActorToAdd.value = '';
     form.poster = null;
+    form.poster_url = '';
     form.banner = null;
+    form.banner_url = '';
     form.remove_poster = false;
     form.remove_banner = false;
 
@@ -240,12 +246,22 @@ const handlePosterChange = (event: Event) => {
         return;
     }
     form.poster = file;
+    form.poster_url = '';
     form.remove_poster = false;
     posterPreview.value = URL.createObjectURL(file);
 };
 
+const handlePosterUrlInput = (event: Event) => {
+    const value = (event.target as HTMLInputElement).value;
+    form.poster_url = value;
+    form.poster = null;
+    form.remove_poster = false;
+    posterPreview.value = value.trim() || props.drama?.posterUrl || null;
+};
+
 const clearPoster = () => {
     form.poster = null;
+    form.poster_url = '';
     form.remove_poster = true;
     posterPreview.value = null;
 };
@@ -256,12 +272,22 @@ const handleBannerChange = (event: Event) => {
         return;
     }
     form.banner = file;
+    form.banner_url = '';
     form.remove_banner = false;
     bannerPreview.value = URL.createObjectURL(file);
 };
 
+const handleBannerUrlInput = (event: Event) => {
+    const value = (event.target as HTMLInputElement).value;
+    form.banner_url = value;
+    form.banner = null;
+    form.remove_banner = false;
+    bannerPreview.value = value.trim() || props.drama?.bannerUrl || null;
+};
+
 const clearBanner = () => {
     form.banner = null;
+    form.banner_url = '';
     form.remove_banner = true;
     bannerPreview.value = null;
 };
@@ -293,9 +319,13 @@ const submit = (guardCallbacks?: {
 
     if (form.poster) {
         payload.poster = form.poster;
+    } else if (form.poster_url.trim()) {
+        payload.poster_url = form.poster_url.trim();
     }
     if (form.banner) {
         payload.banner = form.banner;
+    } else if (form.banner_url.trim()) {
+        payload.banner_url = form.banner_url.trim();
     }
 
     const targetUrl =
@@ -465,6 +495,22 @@ const {
                             </label>
                         </div>
                         <InputError :message="errors.poster" />
+                        <div class="space-y-1">
+                            <label
+                                class="text-[11px] font-medium text-muted-foreground"
+                            >
+                                Or paste a poster URL
+                            </label>
+                            <input
+                                :value="form.poster_url"
+                                type="url"
+                                inputmode="url"
+                                placeholder="https://example.com/poster.jpg"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-xs"
+                                @input="handlePosterUrlInput"
+                            />
+                            <InputError :message="errors.poster_url" />
+                        </div>
                     </div>
 
                     <!-- Banner -->
@@ -517,6 +563,22 @@ const {
                             </label>
                         </div>
                         <InputError :message="errors.banner" />
+                        <div class="space-y-1">
+                            <label
+                                class="text-[11px] font-medium text-muted-foreground"
+                            >
+                                Or paste a banner URL
+                            </label>
+                            <input
+                                :value="form.banner_url"
+                                type="url"
+                                inputmode="url"
+                                placeholder="https://example.com/banner.jpg"
+                                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-xs"
+                                @input="handleBannerUrlInput"
+                            />
+                            <InputError :message="errors.banner_url" />
+                        </div>
                     </div>
                 </div>
 

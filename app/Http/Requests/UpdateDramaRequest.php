@@ -15,6 +15,9 @@ class UpdateDramaRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $posterUrl = $this->input('poster_url');
+        $bannerUrl = $this->input('banner_url');
+
         $this->merge([
             'is_favorite' => $this->boolean('is_favorite'),
             'remove_poster' => $this->boolean('remove_poster'),
@@ -24,6 +27,8 @@ class UpdateDramaRequest extends FormRequest
                 : (int) $this->input('watched_episodes'),
             'release_year' => $this->input('release_year') === '' ? null : $this->input('release_year'),
             'total_episodes' => $this->input('total_episodes') === '' ? null : $this->input('total_episodes'),
+            'poster_url' => is_string($posterUrl) && trim($posterUrl) !== '' ? trim($posterUrl) : null,
+            'banner_url' => is_string($bannerUrl) && trim($bannerUrl) !== '' ? trim($bannerUrl) : null,
         ]);
     }
 
@@ -38,6 +43,8 @@ class UpdateDramaRequest extends FormRequest
             'chinese_title' => ['nullable', 'string', 'max:200'],
             'poster' => ['nullable', 'image', 'max:4096'],
             'banner' => ['nullable', 'image', 'max:6144'],
+            'poster_url' => ['nullable', 'url:http,https', 'max:2000'],
+            'banner_url' => ['nullable', 'url:http,https', 'max:2000'],
             'remove_poster' => ['boolean'],
             'remove_banner' => ['boolean'],
             'synopsis' => ['nullable', 'string', 'max:5000'],

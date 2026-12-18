@@ -86,6 +86,7 @@ class ReviewController extends Controller
         foreach ($request->file('stills', []) as $file) {
             $stills[] = MediaHelper::storeUploaded($file, 'reviews');
         }
+        array_push($stills, ...($validated['still_urls'] ?? []));
 
         Review::create([
             'user_id' => $user->id,
@@ -118,11 +119,9 @@ class ReviewController extends Controller
         }
 
         foreach ($request->file('stills', []) as $file) {
-            if (count($finalStills) >= 6) {
-                break;
-            }
             $finalStills[] = MediaHelper::storeUploaded($file, 'reviews');
         }
+        array_push($finalStills, ...($validated['still_urls'] ?? []));
 
         $review->update([
             'drama_id' => $validated['drama_id'],

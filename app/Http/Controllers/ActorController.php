@@ -53,19 +53,20 @@ class ActorController extends Controller
         $user = $request->user();
         $validated = $request->validated();
 
-        $avatarPath = $request->hasFile('avatar')
-            ? MediaHelper::storeUploaded($request->file('avatar'), 'actors')
-            : null;
-        $avatarPosition = $avatarPath
-            ? Actor::normalizeAvatarPosition($validated['avatar_position'] ?? null)
-            : null;
+        $avatar = MediaHelper::resolveAvatarUpdate(
+            $request,
+            null,
+            null,
+            $validated,
+            'actors',
+        );
 
         $actor = Actor::create([
             'created_by_user_id' => $user->id,
             'name' => $validated['name'],
             'chinese_name' => $validated['chinese_name'] ?? null,
-            'avatar_path' => $avatarPath,
-            'avatar_position' => $avatarPosition,
+            'avatar_path' => $avatar['avatar_path'],
+            'avatar_position' => $avatar['avatar_position'],
             'nationality' => $validated['nationality'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'bio' => $validated['bio'] ?? null,

@@ -268,3 +268,30 @@ test('user can upload, reframe, and remove profile avatar', function () {
     expect($user->avatar_position)->toBeNull();
     Storage::disk('public')->assertMissing($storedPath);
 });
+
+test('user can set a profile avatar from a validated image url', function () {
+    $user = User::factory()->create();
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'avatar_url' => ' https://images.example.com/profile.jpg ',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($user->refresh()->avatar_path)->toBe('https://images.example.com/profile.jpg');
+
+    $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->patch(route('profile.update'), [
+            'name' => $user->name,
+            'email' => $user->email,
+            'avatar_url' => 'javascript:alert(1)',
+        ])
+        ->assertSessionHasErrors('avatar_url');
+
+    expect($user->refresh()->avatar_path)->toBe('https://images.example.com/profile.jpg');
+});

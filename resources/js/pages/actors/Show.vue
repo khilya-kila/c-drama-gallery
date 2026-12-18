@@ -84,6 +84,7 @@ const form = reactive({
     bio: props.actor.bio ?? '',
     is_favorite: props.actor.isFavorite,
     avatar: null as File | null,
+    avatar_url: '',
     remove_avatar: false,
     avatar_position: normalizeAvatarPosition(
         props.actor.avatarPosition,
@@ -115,6 +116,7 @@ const openEdit = () => {
     form.bio = props.actor.bio ?? '';
     form.is_favorite = props.actor.isFavorite;
     form.avatar = null;
+    form.avatar_url = '';
     form.remove_avatar = false;
     form.avatar_position = normalizeAvatarPosition(props.actor.avatarPosition);
     form.gallery_photos = [];
@@ -130,14 +132,25 @@ const openEdit = () => {
 const handleAvatarSelect = (file: File) => {
     revokePreviewBlob();
     form.avatar = file;
+    form.avatar_url = '';
     form.remove_avatar = false;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = URL.createObjectURL(file);
 };
 
+const handleAvatarUrl = (value: string) => {
+    revokePreviewBlob();
+    form.avatar = null;
+    form.avatar_url = value;
+    form.remove_avatar = false;
+    form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
+    avatarPreview.value = value.trim() || props.actor.avatarUrl || null;
+};
+
 const clearAvatar = () => {
     revokePreviewBlob();
     form.avatar = null;
+    form.avatar_url = '';
     form.remove_avatar = true;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = null;
@@ -178,6 +191,9 @@ const submitEdit = (guardCallbacks?: {
 
     if (form.avatar) {
         payload.avatar = form.avatar;
+    }
+    if (form.avatar_url.trim()) {
+        payload.avatar_url = form.avatar_url.trim();
     }
 
     if (avatarPreview.value && !form.remove_avatar) {
@@ -451,9 +467,15 @@ const confirmDelete = () => {
                 <form @submit.prevent="() => submitEdit()" class="space-y-4">
                     <ActorAvatarEditor
                         v-model="form.avatar_position"
+                        :avatar-url="form.avatar_url"
                         :preview-url="avatarPreview"
-                        :error="errors.avatar || errors['avatar_position.zoom']"
+                        :error="
+                            errors.avatar_url ||
+                            errors.avatar ||
+                            errors['avatar_position.zoom']
+                        "
                         @select-file="handleAvatarSelect"
+                        @update:avatar-url="handleAvatarUrl"
                         @remove="clearAvatar"
                     />
 

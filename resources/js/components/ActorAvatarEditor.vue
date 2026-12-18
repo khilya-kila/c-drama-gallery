@@ -12,6 +12,7 @@ import type { AvatarPosition } from '@/types';
 
 type Props = {
     previewUrl: string | null;
+    avatarUrl: string;
     modelValue: AvatarPosition;
     error?: string;
     canRemove?: boolean;
@@ -20,16 +21,21 @@ type Props = {
     hint?: string;
 };
 
+const handleAvatarUrlInput = (event: Event) => {
+    emit('update:avatarUrl', (event.target as HTMLInputElement).value);
+};
+
 const props = withDefaults(defineProps<Props>(), {
     error: undefined,
     canRemove: true,
     uploadLabel: 'Upload Portrait',
     changeLabel: 'Change Portrait',
-    hint: 'Drag & zoom to fit the face after uploading.',
+    hint: 'Drag & zoom to frame the photo after uploading or pasting a link.',
 });
 
 const emit = defineEmits<{
     'update:modelValue': [value: AvatarPosition];
+    'update:avatarUrl': [value: string];
     'select-file': [file: File];
     remove: [];
 }>();
@@ -382,6 +388,21 @@ const resetPosition = () => {
                     </div>
                 </div>
             </div>
+        </div>
+
+        <div class="space-y-1">
+            <label class="text-xs font-medium" for="avatar-image-url">
+                Or paste an image URL
+            </label>
+            <input
+                id="avatar-image-url"
+                :value="avatarUrl"
+                type="url"
+                inputmode="url"
+                placeholder="https://example.com/image.jpg"
+                class="h-9.5 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm"
+                @input="handleAvatarUrlInput"
+            />
         </div>
 
         <InputError :message="error" />

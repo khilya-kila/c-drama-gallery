@@ -79,6 +79,7 @@ const form = reactive({
     bio: '',
     is_favorite: false,
     avatar: null as File | null,
+    avatar_url: '',
     remove_avatar: false,
     avatar_position: { ...DEFAULT_AVATAR_POSITION } as AvatarPosition,
     gallery_photos: [] as File[],
@@ -127,6 +128,7 @@ const openCreate = () => {
     form.bio = '';
     form.is_favorite = false;
     form.avatar = null;
+    form.avatar_url = '';
     form.remove_avatar = false;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     form.gallery_photos = [];
@@ -149,6 +151,7 @@ const openEdit = (actor: ActorItem) => {
     form.bio = actor.bio ?? '';
     form.is_favorite = actor.isFavorite;
     form.avatar = null;
+    form.avatar_url = '';
     form.remove_avatar = false;
     form.avatar_position = normalizeAvatarPosition(actor.avatarPosition);
     form.gallery_photos = [];
@@ -164,14 +167,25 @@ const openEdit = (actor: ActorItem) => {
 const handleAvatarSelect = (file: File) => {
     revokePreviewBlob();
     form.avatar = file;
+    form.avatar_url = '';
     form.remove_avatar = false;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = URL.createObjectURL(file);
 };
 
+const handleAvatarUrl = (value: string) => {
+    revokePreviewBlob();
+    form.avatar = null;
+    form.avatar_url = value;
+    form.remove_avatar = false;
+    form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
+    avatarPreview.value = value.trim() || editingActor.value?.avatarUrl || null;
+};
+
 const clearAvatar = () => {
     revokePreviewBlob();
     form.avatar = null;
+    form.avatar_url = '';
     form.remove_avatar = true;
     form.avatar_position = { ...DEFAULT_AVATAR_POSITION };
     avatarPreview.value = null;
@@ -210,6 +224,9 @@ const submitForm = (guardCallbacks?: {
 
     if (form.avatar) {
         payload.avatar = form.avatar;
+    }
+    if (form.avatar_url.trim()) {
+        payload.avatar_url = form.avatar_url.trim();
     }
 
     if (avatarPreview.value && !form.remove_avatar) {
@@ -590,9 +607,15 @@ const confirmDelete = () => {
                     <!-- Avatar Upload & Framing -->
                     <ActorAvatarEditor
                         v-model="form.avatar_position"
+                        :avatar-url="form.avatar_url"
                         :preview-url="avatarPreview"
-                        :error="errors.avatar || errors['avatar_position.zoom']"
+                        :error="
+                            errors.avatar_url ||
+                            errors.avatar ||
+                            errors['avatar_position.zoom']
+                        "
                         @select-file="handleAvatarSelect"
+                        @update:avatar-url="handleAvatarUrl"
                         @remove="clearAvatar"
                     />
 
