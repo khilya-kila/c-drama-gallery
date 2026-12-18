@@ -233,10 +233,10 @@ const submit = () => {
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
         <DialogContent
-            class="max-h-[90vh] overflow-y-auto rounded-2xl border-border/80 bg-card text-card-foreground sm:max-w-lg"
+            class="max-h-[90vh] overflow-x-hidden overflow-y-auto rounded-2xl border-border/80 bg-card p-5 text-card-foreground shadow-card-hover sm:max-w-xl sm:p-6"
         >
             <DialogHeader>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 pr-8">
                     <ImagePlus
                         v-if="itemType === 'photo'"
                         class="size-4 text-primary"
@@ -264,7 +264,7 @@ const submit = () => {
                 </DialogDescription>
             </DialogHeader>
 
-            <form @submit.prevent="submit" class="space-y-4">
+            <form @submit.prevent="submit" class="min-w-0 space-y-4">
                 <!-- PHOTO EDITOR -->
                 <template v-if="itemType === 'photo'">
                     <div class="flex flex-wrap gap-1.5">
@@ -556,7 +556,7 @@ const submit = () => {
                             v-model="quoteForm.englishLine"
                             rows="2"
                             required
-                            class="w-full rounded-xl border border-border/80 bg-background/80 px-3 py-2 text-sm"
+                            class="w-full resize-none rounded-xl border border-border/80 bg-card/70 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                         />
                     </div>
                     <div class="space-y-1">
@@ -566,16 +566,16 @@ const submit = () => {
                         <input
                             v-model="quoteForm.chineseLine"
                             type="text"
-                            class="h-9 w-full rounded-xl border border-border/80 bg-background/80 px-3 text-sm"
+                            class="h-9 w-full rounded-xl border border-border/80 bg-card/70 px-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                         />
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid min-w-0 gap-2 sm:grid-cols-3">
                         <div class="space-y-1">
                             <label class="text-xs font-medium">Speaker</label>
                             <input
                                 v-model="quoteForm.speaker"
                                 type="text"
-                                class="h-9 w-full rounded-xl border border-border/80 bg-background/80 px-2.5 text-xs"
+                                class="h-9 w-full rounded-xl border border-border/80 bg-card/70 px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                             />
                         </div>
                         <div class="space-y-1">
@@ -583,7 +583,7 @@ const submit = () => {
                             <input
                                 v-model="quoteForm.dramaTitle"
                                 type="text"
-                                class="h-9 w-full rounded-xl border border-border/80 bg-background/80 px-2.5 text-xs"
+                                class="h-9 w-full rounded-xl border border-border/80 bg-card/70 px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                             />
                         </div>
                         <div class="space-y-1">
@@ -592,7 +592,7 @@ const submit = () => {
                             >
                             <select
                                 v-model="quoteForm.paperStyle"
-                                class="h-9 w-full rounded-xl border border-border/80 bg-background/80 px-2.5 text-xs"
+                                class="h-9 w-full cursor-pointer rounded-xl border border-border/80 bg-card px-2.5 text-xs text-foreground focus:border-primary/50 focus:ring-2 focus:ring-ring/30 focus:outline-none"
                             >
                                 <option value="torn">Cream Cutout</option>
                                 <option value="highlight">Blush Wash</option>

@@ -249,7 +249,7 @@ const startWatching = (id: number) => {
             <div class="flex min-w-0 flex-col gap-7">
                 <!-- 3. Recently Added Dramas -->
                 <section
-                    class="flex min-h-0 flex-1 flex-col gap-4"
+                    class="flex min-h-0 flex-col gap-4"
                     aria-labelledby="recently-added-heading"
                 >
                     <div
@@ -330,11 +330,11 @@ const startWatching = (id: number) => {
                     <!-- Cinematic Poster Cards Scrollable Container -->
                     <div
                         v-if="filteredRecentlyAdded.length > 0"
-                        class="relative min-h-[360px] flex-1 overflow-hidden rounded-2xl border border-border/70 bg-card/45 shadow-xs"
+                        class="relative min-h-[360px] max-h-[980px] overflow-hidden rounded-2xl border border-border/70 bg-card/45 shadow-xs lg:max-h-[660px]"
                     >
                         <div
                             ref="recentlyAddedScrollRef"
-                            class="diary-scroll max-h-[540px] overflow-y-auto p-3.5 sm:p-4 xl:absolute xl:inset-0 xl:max-h-none"
+                            class="diary-scroll max-h-[980px] overflow-y-auto p-3.5 sm:p-4 lg:max-h-[660px]"
                         >
                             <div
                                 class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -393,7 +393,7 @@ const startWatching = (id: number) => {
                 </section>
 
                 <!-- 6. Latest Reviews (no star/numeric ratings) -->
-                <LatestReviewsSection :reviews="reviews" />
+                <LatestReviewsSection :reviews="reviews.slice(0, 2)" />
             </div>
 
             <!-- Right Editorial Column -->
