@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateScrapbookBookRequest;
 use App\Models\Drama;
 use App\Models\Ost;
 use App\Models\Quote;
+use App\Models\Review;
 use App\Models\ScrapbookBook;
 use App\Models\ScrapbookEntry;
 use App\Models\ScrapbookPage;
@@ -30,9 +31,14 @@ class ScrapbookBookController extends Controller
             'cover_theme' => $validated['cover_theme'],
         ]);
 
-        $items = $request->boolean('auto_populate')
-            ? $this->buildStarterSpreadItems($user->id, $book->drama_id, $book->title)
-            : $this->buildBlankStarterItems($book->title, $book->drama_id);
+        $additionalPages = [];
+        if ($request->boolean('auto_populate')) {
+            $starterSpread = $this->buildStarterSpreadItems($user->id, $book->drama_id, $book->title);
+            $items = $starterSpread['items'];
+            $additionalPages = $starterSpread['additionalPages'];
+        } else {
+            $items = $this->buildBlankStarterItems($book->title, $book->drama_id);
+        }
 
         ScrapbookPage::create([
             'scrapbook_book_id' => $book->id,
@@ -41,6 +47,16 @@ class ScrapbookBookController extends Controller
             'paper_theme' => 'cream-paper',
             'items' => $items,
         ]);
+
+        foreach ($additionalPages as $index => $page) {
+            ScrapbookPage::create([
+                'scrapbook_book_id' => $book->id,
+                'page_number' => $index + 2,
+                'title' => $page['title'],
+                'paper_theme' => 'cream-paper',
+                'items' => $page['items'],
+            ]);
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -152,7 +168,10 @@ class ScrapbookBookController extends Controller
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * @return array{
+     *     items: array<int, array<string, mixed>>,
+     *     additionalPages: list<array{title: string, items: array<int, array<string, mixed>>}>
+     * }
      */
     private function buildStarterSpreadItems(int $userId, ?int $dramaId, string $title): array
     {
@@ -211,7 +230,107 @@ class ScrapbookBookController extends Controller
             ];
         }
 
-        if ($memories->isEmpty() && $drama?->posterUrl()) {
+        $reviewPhotos = Review::query()
+            ->where('user_id', $userId)
+            ->when($dramaId, fn ($q) => $q->where('drama_id', $dramaId))
+            ->whereJsonLength('stills', '>', 0)
+            ->with('drama:id,english_title')
+            ->latest('entry_date')
+            ->latest('id')
+            ->select(['id', 'drama_id', 'headline', 'stills', 'entry_date'])
+            ->get()
+            ->flatMap(fn (Review $review) => collect($review->stillUrls())->map(fn (string $imageUrl) => [
+                'imageUrl' => $imageUrl,
+                'caption' => $review->headline,
+                'subtitle' => $review->drama->english_title,
+            ]))
+            ->values();
+
+        $reviewPhotoCoords = [
+            ['x' => 345, 'y' => 165, 'w' => 255, 'h' => 245, 'r' => 2.5, 'tape' => 'cream'],
+            ['x' => 58, 'y' => 440, 'w' => 215, 'h' => 220, 'r' => -2, 'tape' => 'rose'],
+        ];
+
+        foreach ($reviewPhotos->take(count($reviewPhotoCoords)) as $idx => $photo) {
+            $pos = $reviewPhotoCoords[$idx];
+            $items[] = [
+                'id' => 'item-'.Str::lower(Str::random(8)),
+                'type' => 'photo',
+                'x' => $pos['x'],
+                'y' => $pos['y'],
+                'width' => $pos['w'],
+                'height' => $pos['h'],
+                'rotation' => $pos['r'],
+                'zIndex' => ++$z,
+                'data' => [
+                    'imageUrl' => $photo['imageUrl'],
+                    'caption' => $photo['caption'],
+                    'subtitle' => $photo['subtitle'] ?: 'Review scene still',
+                    'frameStyle' => 'polaroid',
+                    'tapeStyle' => $pos['tape'],
+                ],
+            ];
+        }
+
+        $additionalPhotoCoords = [
+            ['x' => 60, 'y' => 130, 'w' => 320, 'h' => 245, 'r' => -2, 'tape' => 'rose'],
+            ['x' => 440, 'y' => 130, 'w' => 320, 'h' => 245, 'r' => 1.5, 'tape' => 'cream'],
+            ['x' => 820, 'y' => 130, 'w' => 320, 'h' => 245, 'r' => -1, 'tape' => 'rose'],
+            ['x' => 60, 'y' => 425, 'w' => 320, 'h' => 245, 'r' => 1, 'tape' => 'cream'],
+            ['x' => 440, 'y' => 425, 'w' => 320, 'h' => 245, 'r' => -1.5, 'tape' => 'rose'],
+            ['x' => 820, 'y' => 425, 'w' => 320, 'h' => 245, 'r' => 2, 'tape' => 'cream'],
+        ];
+
+        $additionalPages = $reviewPhotos
+            ->slice(count($reviewPhotoCoords))
+            ->chunk(count($additionalPhotoCoords))
+            ->values()
+            ->map(function ($photos, int $pageIndex) use ($additionalPhotoCoords, $title): array {
+                $pageItems = [[
+                    'id' => 'item-'.Str::lower(Str::random(8)),
+                    'type' => 'heading',
+                    'x' => 48,
+                    'y' => 28,
+                    'width' => 540,
+                    'height' => 84,
+                    'rotation' => -1,
+                    'zIndex' => 1,
+                    'data' => [
+                        'text' => 'Review Stills',
+                        'subtitle' => $title,
+                        'style' => 'calligraphy',
+                    ],
+                ]];
+
+                foreach ($photos->values() as $idx => $photo) {
+                    $pos = $additionalPhotoCoords[$idx];
+                    $pageItems[] = [
+                        'id' => 'item-'.Str::lower(Str::random(8)),
+                        'type' => 'photo',
+                        'x' => $pos['x'],
+                        'y' => $pos['y'],
+                        'width' => $pos['w'],
+                        'height' => $pos['h'],
+                        'rotation' => $pos['r'],
+                        'zIndex' => $idx + 2,
+                        'data' => [
+                            'imageUrl' => $photo['imageUrl'],
+                            'caption' => $photo['caption'],
+                            'subtitle' => $photo['subtitle'] ?: 'Review scene still',
+                            'frameStyle' => 'polaroid',
+                            'tapeStyle' => $pos['tape'],
+                        ],
+                    ];
+                }
+
+                return [
+                    'title' => $pageIndex === 0 ? 'Review Stills' : 'Review Stills '.($pageIndex + 1),
+                    'items' => $pageItems,
+                ];
+            })
+            ->all();
+
+        if ($memories->isEmpty() && $reviewPhotos->isEmpty() && $drama?->posterUrl()) {
             $items[] = [
                 'id' => 'item-'.Str::lower(Str::random(8)),
                 'type' => 'photo',
@@ -313,6 +432,9 @@ class ScrapbookBookController extends Controller
             ],
         ];
 
-        return $items;
+        return [
+            'items' => $items,
+            'additionalPages' => array_values($additionalPages),
+        ];
     }
 }

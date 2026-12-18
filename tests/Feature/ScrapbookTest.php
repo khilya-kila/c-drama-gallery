@@ -2,6 +2,7 @@
 
 use App\Models\Drama;
 use App\Models\LibraryEntry;
+use App\Models\Review;
 use App\Models\ScrapbookBook;
 use App\Models\ScrapbookEntry;
 use App\Models\ScrapbookPage;
@@ -156,6 +157,25 @@ test('user can create scrapbook books, add and decorate spreads, upload canvas m
         'drama_id' => $drama->id,
         'status' => 'completed',
     ]);
+    Review::create([
+        'user_id' => $user->id,
+        'drama_id' => $drama->id,
+        'headline' => 'A moonlit farewell',
+        'content' => 'A memorable final scene.',
+        'entry_date' => '2026-12-17',
+        'stills' => [
+            'https://images.example.com/review-scene-1.jpg',
+            'https://images.example.com/review-scene-2.jpg',
+        ],
+    ]);
+    Review::create([
+        'user_id' => $other->id,
+        'drama_id' => $drama->id,
+        'headline' => 'Private review',
+        'content' => 'This still must not appear.',
+        'entry_date' => '2026-12-18',
+        'stills' => ['https://images.example.com/private-review.jpg'],
+    ]);
 
     $this->actingAs($user);
 
@@ -171,6 +191,13 @@ test('user can create scrapbook books, add and decorate spreads, upload canvas m
     $book = ScrapbookBook::firstOrFail();
     expect($book->title)->toBe('The Untamed Journal');
     expect($book->pages)->toHaveCount(1);
+    $starterImageUrls = collect($book->pages->first()->items)
+        ->where('type', 'photo')
+        ->pluck('data.imageUrl');
+    expect($starterImageUrls)->toContain(
+        'https://images.example.com/review-scene-1.jpg',
+        'https://images.example.com/review-scene-2.jpg',
+    )->not->toContain('https://images.example.com/private-review.jpg');
 
     // Upload canvas photo via media endpoint
     $photo = UploadedFile::fake()->image('polaroid.jpg', 600, 600);
@@ -296,4 +323,62 @@ test('user can create scrapbook books, add and decorate spreads, upload canvas m
 
     $this->delete(route('scrapbook.books.destroy', $book))->assertRedirect(route('scrapbook.index'));
     expect(ScrapbookBook::find($book->id))->toBeNull();
+});
+
+test('auto-populated scrapbook includes all review stills across spreads', function () {
+    $user = User::factory()->create();
+    $drama = Drama::create(['english_title' => 'The Untamed']);
+    $stillGroups = [
+        ['https://images.example.com/review-13.jpg', 'https://images.example.com/review-14.jpg'],
+        [
+            'https://images.example.com/review-7.jpg',
+            'https://images.example.com/review-8.jpg',
+            'https://images.example.com/review-9.jpg',
+            'https://images.example.com/review-10.jpg',
+            'https://images.example.com/review-11.jpg',
+            'https://images.example.com/review-12.jpg',
+        ],
+        [
+            'https://images.example.com/review-1.jpg',
+            'https://images.example.com/review-2.jpg',
+            'https://images.example.com/review-3.jpg',
+            'https://images.example.com/review-4.jpg',
+            'https://images.example.com/review-5.jpg',
+            'https://images.example.com/review-6.jpg',
+        ],
+    ];
+
+    foreach ($stillGroups as $index => $stills) {
+        Review::create([
+            'user_id' => $user->id,
+            'drama_id' => $drama->id,
+            'headline' => 'Review '.($index + 1),
+            'content' => 'A review with scene stills.',
+            'entry_date' => now()->subDays($index)->toDateString(),
+            'stills' => $stills,
+        ]);
+    }
+
+    $this->actingAs($user)
+        ->post(route('scrapbook.books.store'), [
+            'drama_id' => $drama->id,
+            'title' => 'The Untamed Journal',
+            'cover_theme' => 'deep-plum',
+            'auto_populate' => true,
+        ])
+        ->assertRedirect();
+
+    $book = ScrapbookBook::firstOrFail();
+    expect($book->pages)->toHaveCount(3);
+
+    $generatedImageUrls = $book->pages
+        ->flatMap(fn (ScrapbookPage $page) => collect($page->items)
+            ->where('type', 'photo')
+            ->pluck('data.imageUrl'))
+        ->values();
+
+    expect($generatedImageUrls)->toHaveCount(14);
+    foreach (array_merge(...$stillGroups) as $stillUrl) {
+        expect($generatedImageUrls)->toContain($stillUrl);
+    }
 });
