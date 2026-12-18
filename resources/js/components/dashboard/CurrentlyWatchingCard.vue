@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { ArrowRight, ChevronLeft, ChevronRight, Play, Plus } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import BaseButton from '@/components/BaseButton.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import type { DramaPreviewItem } from '@/types';
@@ -70,7 +71,7 @@ const progressPercent = (drama: DramaPreviewItem): number => {
     >
         <div v-if="activeDrama" class="flex items-stretch gap-3.5">
             <Link
-                :href="showDrama(activeDrama.id)"
+                :href="withDetailSource(showDrama(activeDrama.id), 'home')"
                 class="group relative aspect-[3/4] w-[82px] shrink-0 overflow-hidden rounded-xl border border-white/10 shadow-sm sm:w-[88px]"
                 :style="{
                     backgroundImage: `linear-gradient(155deg, ${activeDrama.posterPalette.from} 0%, ${activeDrama.posterPalette.via} 55%, ${activeDrama.posterPalette.to} 100%)`,
@@ -140,7 +141,12 @@ const progressPercent = (drama: DramaPreviewItem): number => {
                         </span>
                     </div>
 
-                    <Link :href="showDrama(activeDrama.id)" class="block">
+                    <Link
+                        :href="
+                            withDetailSource(showDrama(activeDrama.id), 'home')
+                        "
+                        class="block"
+                    >
                         <h2
                             class="font-editorial line-clamp-1 text-lg leading-tight font-semibold text-foreground transition-colors hover:text-primary"
                         >
@@ -213,7 +219,12 @@ const progressPercent = (drama: DramaPreviewItem): number => {
 
                     <div class="flex items-center justify-between gap-2 pt-0.5">
                         <Link
-                            :href="showDrama(activeDrama.id)"
+                            :href="
+                                withDetailSource(
+                                    showDrama(activeDrama.id),
+                                    'home',
+                                )
+                            "
                             class="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary"
                         >
                             <span>View Detail</span>

@@ -4,6 +4,7 @@ import { ArrowRight, Bell, Play } from '@lucide/vue';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import type { DramaPreviewItem } from '@/types';
@@ -62,7 +63,7 @@ defineEmits<{
                 </div>
 
                 <Link
-                    :href="showDrama(drama.id)"
+                    :href="withDetailSource(showDrama(drama.id), 'home')"
                     class="min-w-0 flex-1 space-y-1"
                 >
                     <p

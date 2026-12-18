@@ -10,6 +10,7 @@ import {
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import BaseCard from '@/components/BaseCard.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import type { ScrapbookItem, ScrapbookLayoutSize } from '@/types';
 
@@ -180,7 +181,9 @@ const aspectClass = computed(() => {
             >
                 <Link
                     v-if="entry.dramaId && entry.dramaTitle"
-                    :href="showDrama(entry.dramaId)"
+                    :href="
+                        withDetailSource(showDrama(entry.dramaId), 'scrapbook')
+                    "
                     @click.stop
                     class="inline-flex min-w-0 items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-0.5 font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
                 >

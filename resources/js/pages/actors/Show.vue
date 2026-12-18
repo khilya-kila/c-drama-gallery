@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Calendar,
@@ -32,6 +32,8 @@ import {
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { isValidHttpUrl } from '@/lib/actorAlbum';
 import { serializeActorForm } from '@/lib/actorForm';
+import { getDetailSource, withDetailSource } from '@/lib/detailNavigation';
+import { dashboard } from '@/routes';
 import {
     DEFAULT_AVATAR_POSITION,
     normalizeAvatarPosition,
@@ -48,6 +50,13 @@ import type { ActorItem, AvatarPosition } from '@/types';
 const props = defineProps<{
     actor: ActorItem;
 }>();
+
+const page = usePage();
+const backLink = computed(() =>
+    getDetailSource(page.url) === 'home'
+        ? { href: dashboard().url, label: 'Back to Home' }
+        : { href: actorsIndex().url, label: 'Back to Actors' },
+);
 
 defineOptions({
     layout: {
@@ -254,9 +263,9 @@ const confirmDelete = () => {
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <BaseButton :href="actorsIndex()" variant="secondary" size="sm">
+            <BaseButton :href="backLink.href" variant="secondary" size="sm">
                 <ArrowLeft class="size-4" />
-                <span>Back to Actors</span>
+                <span>{{ backLink.label }}</span>
             </BaseButton>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -387,7 +396,7 @@ const confirmDelete = () => {
                 <Link
                     v-for="drama in actor.dramas"
                     :key="drama.id"
-                    :href="showDrama(drama.id)"
+                    :href="withDetailSource(showDrama(drama.id), 'actors')"
                     class="group flex items-center gap-3 rounded-2xl border border-border/70 bg-background/60 p-3 transition hover:border-primary/40 hover:bg-secondary/40"
                 >
                     <div

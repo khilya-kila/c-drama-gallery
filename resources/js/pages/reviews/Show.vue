@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     BookOpenText,
@@ -27,7 +27,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
+import { getDetailSource, withDetailSource } from '@/lib/detailNavigation';
 import { serializeReviewForm } from '@/lib/reviewForm';
+import { dashboard } from '@/routes';
 import { show as showDrama } from '@/routes/dramas';
 import {
     destroy as destroyReview,
@@ -40,6 +42,13 @@ const props = defineProps<{
     review: DramaReviewPreview;
     dramas: { id: number; title: string; chineseTitle?: string | null }[];
 }>();
+
+const page = usePage();
+const backLink = computed(() =>
+    getDetailSource(page.url) === 'home'
+        ? { href: dashboard().url, label: 'Back to Home' }
+        : { href: reviewsIndex().url, label: 'Back to Reviews' },
+);
 
 defineOptions({
     layout: {
@@ -185,15 +194,17 @@ const confirmDelete = () => {
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
         <!-- Top Navigation & Action Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <BaseButton :href="reviewsIndex()" variant="secondary" size="sm">
+            <BaseButton :href="backLink.href" variant="secondary" size="sm">
                 <ArrowLeft class="size-4" />
-                <span>Back to Reviews</span>
+                <span>{{ backLink.label }}</span>
             </BaseButton>
 
             <div class="flex flex-wrap items-center gap-2">
                 <BaseButton
                     v-if="review.dramaId"
-                    :href="showDrama(review.dramaId)"
+                    :href="
+                        withDetailSource(showDrama(review.dramaId), 'reviews')
+                    "
                     variant="secondary"
                     size="sm"
                 >
@@ -264,7 +275,12 @@ const confirmDelete = () => {
                         <div>
                             <Link
                                 v-if="review.dramaId"
-                                :href="showDrama(review.dramaId)"
+                                :href="
+                                    withDetailSource(
+                                        showDrama(review.dramaId),
+                                        'reviews',
+                                    )
+                                "
                                 class="group inline-flex flex-wrap items-baseline gap-2"
                             >
                                 <h1

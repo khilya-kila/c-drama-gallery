@@ -14,6 +14,7 @@ import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import GenreBadge from '@/components/GenreBadge.vue';
 import InputError from '@/components/InputError.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -584,14 +585,24 @@ const confirmDelete = () => {
                 <DialogFooter class="flex-wrap justify-between gap-2 pt-3">
                     <div class="flex flex-wrap items-center gap-3">
                         <Link
-                            :href="showReview(detailReview.id)"
+                            :href="
+                                withDetailSource(
+                                    showReview(detailReview.id),
+                                    'reviews',
+                                )
+                            "
                             class="text-xs font-medium text-primary hover:underline"
                         >
                             Open Review Page →
                         </Link>
                         <Link
                             v-if="detailReview.dramaId"
-                            :href="showDrama(detailReview.dramaId)"
+                            :href="
+                                withDetailSource(
+                                    showDrama(detailReview.dramaId),
+                                    'reviews',
+                                )
+                            "
                             class="text-xs font-medium text-muted-foreground hover:text-primary hover:underline"
                         >
                             Open Drama Page →

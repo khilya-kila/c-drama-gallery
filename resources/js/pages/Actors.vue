@@ -33,6 +33,7 @@ import {
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { isValidHttpUrl } from '@/lib/actorAlbum';
 import { serializeActorForm } from '@/lib/actorForm';
+import { withDetailSource } from '@/lib/detailNavigation';
 import {
     DEFAULT_AVATAR_POSITION,
     normalizeAvatarPosition,
@@ -399,7 +400,10 @@ const confirmDelete = () => {
                 as="article"
                 class="group flex flex-col justify-between gap-4"
             >
-                <Link :href="showActor(actor.id)" class="flex flex-col gap-3">
+                <Link
+                    :href="withDetailSource(showActor(actor.id), 'actors')"
+                    class="flex flex-col gap-3"
+                >
                     <div class="flex items-start justify-between gap-3">
                         <div class="flex items-center gap-3.5">
                             <ActorAvatar
@@ -489,7 +493,7 @@ const confirmDelete = () => {
                     class="flex items-center justify-between border-t border-border/60 pt-2.5"
                 >
                     <Link
-                        :href="showActor(actor.id)"
+                        :href="withDetailSource(showActor(actor.id), 'actors')"
                         class="text-xs font-medium text-primary hover:underline"
                     >
                         View profile →

@@ -4,16 +4,19 @@ import { Film, Heart, Pencil, Trash2, Tv } from '@lucide/vue';
 import BaseCard from '@/components/BaseCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { withDetailSource, type DetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import type { DramaPreviewItem } from '@/types';
 
 type Props = {
     drama: DramaPreviewItem;
+    source?: DetailSource;
     showLibraryMeta?: boolean;
     showActions?: boolean;
 };
 
 withDefaults(defineProps<Props>(), {
+    source: 'library',
     showLibraryMeta: false,
     showActions: false,
 });
@@ -34,7 +37,7 @@ defineEmits<{
         class="group relative flex h-full flex-col"
     >
         <Link
-            :href="showDrama(drama.id)"
+            :href="withDetailSource(showDrama(drama.id), source)"
             class="flex flex-1 flex-col focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
             <div

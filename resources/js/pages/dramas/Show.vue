@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     BookOpenText,
@@ -29,6 +29,8 @@ import PlatformManagementDialog from '@/components/library/PlatformManagementDia
 import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
 import SpotifyEmbedPlayer from '@/components/quotes-ost/SpotifyEmbedPlayer.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { getDetailSource } from '@/lib/detailNavigation';
+import { dashboard } from '@/routes';
 import { index as actorsIndex } from '@/routes/actors';
 import { destroy as destroyDrama, show as showDrama } from '@/routes/dramas';
 import {
@@ -40,6 +42,7 @@ import {
 import { index as quotesOstIndex } from '@/routes/quotes-ost';
 import { index as reviewsIndex } from '@/routes/reviews';
 import { index as scrapbookIndex } from '@/routes/scrapbook';
+import { index as statisticsIndex } from '@/routes/statistics';
 import type {
     ActorItem,
     DramaPreviewItem,
@@ -64,6 +67,29 @@ const props = defineProps<{
     platforms: PlatformItem[];
     actors: ActorItem[];
 }>();
+
+const page = usePage();
+const backLink = computed(() => {
+    switch (getDetailSource(page.url) ?? 'library') {
+        case 'home':
+            return { href: dashboard().url, label: 'Back to Home' };
+        case 'actors':
+            return { href: actorsIndex().url, label: 'Back to Actors' };
+        case 'reviews':
+            return { href: reviewsIndex().url, label: 'Back to Reviews' };
+        case 'scrapbook':
+            return { href: scrapbookIndex().url, label: 'Back to Scrapbook' };
+        case 'quotes-ost':
+            return {
+                href: quotesOstIndex().url,
+                label: 'Back to Quotes & OST',
+            };
+        case 'statistics':
+            return { href: statisticsIndex().url, label: 'Back to Statistics' };
+        default:
+            return { href: libraryIndex().url, label: 'Back to Library' };
+    }
+});
 
 defineOptions({
     layout: {
@@ -157,9 +183,9 @@ const confirmDelete = () => {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
         <!-- Top Navigation & Action Bar -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <BaseButton :href="libraryIndex()" variant="secondary" size="sm">
+            <BaseButton :href="backLink.href" variant="secondary" size="sm">
                 <ArrowLeft class="size-4" />
-                <span>Back to Library</span>
+                <span>{{ backLink.label }}</span>
             </BaseButton>
 
             <div class="flex flex-wrap items-center gap-2">

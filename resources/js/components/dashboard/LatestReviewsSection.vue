@@ -4,11 +4,13 @@ import { ArrowRight, BookOpenText } from '@lucide/vue';
 import BaseCard from '@/components/BaseCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { withDetailSource, type DetailSource } from '@/lib/detailNavigation';
 import { index as reviewsIndex, show as showReview } from '@/routes/reviews';
 import type { DramaReviewPreview } from '@/types';
 
 type Props = {
     reviews: DramaReviewPreview[];
+    source: DetailSource;
 };
 
 defineProps<Props>();
@@ -44,7 +46,7 @@ defineProps<Props>();
             <Link
                 v-for="review in reviews"
                 :key="review.id"
-                :href="showReview(review.id)"
+                :href="withDetailSource(showReview(review.id), source)"
                 class="group block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             >
                 <BaseCard interactive padding="md" class="cursor-pointer">

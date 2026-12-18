@@ -4,6 +4,7 @@ import { Film, Heart, Pencil, Trash2, Tv } from '@lucide/vue';
 import BaseCard from '@/components/BaseCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import type { DramaPreviewItem } from '@/types';
 
@@ -31,7 +32,7 @@ defineEmits<{
         class="group flex items-stretch gap-3.5 sm:gap-4"
     >
         <Link
-            :href="showDrama(drama.id)"
+            :href="withDetailSource(showDrama(drama.id), 'library')"
             class="flex min-w-0 flex-1 items-stretch gap-3.5 sm:gap-4"
         >
             <!-- Compact Poster Thumbnail -->

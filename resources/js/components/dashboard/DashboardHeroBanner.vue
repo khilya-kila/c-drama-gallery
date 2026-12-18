@@ -19,6 +19,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import { index as scrapbookIndex } from '@/routes/scrapbook';
@@ -334,7 +335,12 @@ const nextSlide = () => {
                 <DialogFooter class="gap-2 pt-2">
                     <BaseButton
                         v-if="currentSpotlight.dramaId"
-                        :href="showDrama(currentSpotlight.dramaId)"
+                        :href="
+                            withDetailSource(
+                                showDrama(currentSpotlight.dramaId),
+                                'home',
+                            )
+                        "
                         variant="primary"
                         size="sm"
                     >

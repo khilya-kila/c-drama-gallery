@@ -17,6 +17,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useInitials } from '@/composables/useInitials';
 import { avatarImageStyle } from '@/lib/avatarPosition';
+import { inferDetailSource, withDetailSource } from '@/lib/detailNavigation';
 import { show as showDrama } from '@/routes/dramas';
 import { index as libraryIndex } from '@/routes/library';
 import searchDramas from '@/routes/search';
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user ?? null);
+const detailSource = computed(() => inferDetailSource(page.url));
 const { getInitials } = useInitials();
 
 const isOnLibraryPage = computed(() =>
@@ -301,7 +303,12 @@ const clearSearch = () => {
                         <Link
                             v-for="drama in results"
                             :key="drama.id"
-                            :href="showDrama(drama.id)"
+                            :href="
+                                withDetailSource(
+                                    showDrama(drama.id),
+                                    detailSource,
+                                )
+                            "
                             @click="isOpen = false"
                             class="flex items-center gap-3 p-3 transition-colors hover:bg-secondary/60"
                         >

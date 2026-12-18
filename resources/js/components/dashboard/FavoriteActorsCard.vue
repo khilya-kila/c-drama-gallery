@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { ArrowRight } from '@lucide/vue';
 import ActorAvatar from '@/components/ActorAvatar.vue';
 import BaseCard from '@/components/BaseCard.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { index as actorsIndex, show as showActor } from '@/routes/actors';
 import type { FavoriteActorPreview } from '@/types';
 
@@ -32,7 +33,7 @@ defineProps<Props>();
             <Link
                 v-for="actor in actors"
                 :key="actor.id"
-                :href="showActor(actor.id)"
+                :href="withDetailSource(showActor(actor.id), 'home')"
                 class="group flex flex-col items-center gap-1.5 rounded-xl p-1 transition hover:bg-secondary/60"
             >
                 <ActorAvatar

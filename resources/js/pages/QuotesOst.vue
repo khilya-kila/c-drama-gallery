@@ -23,6 +23,7 @@ import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
 import OstFormDialog from '@/components/quotes-ost/OstFormDialog.vue';
 import QuoteFormDialog from '@/components/quotes-ost/QuoteFormDialog.vue';
 import SpotifyEmbedPlayer from '@/components/quotes-ost/SpotifyEmbedPlayer.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import { parseSpotifyUrl } from '@/lib/spotify';
 import { show as showDrama } from '@/routes/dramas';
 import {
@@ -785,7 +786,12 @@ const deleteDescription = computed(() => {
                                 </span>
                                 <Link
                                     v-if="ost.dramaId && ost.dramaTitle"
-                                    :href="showDrama(ost.dramaId)"
+                                    :href="
+                                        withDetailSource(
+                                            showDrama(ost.dramaId),
+                                            'quotes-ost',
+                                        )
+                                    "
                                     class="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
                                 >
                                     <Film class="size-3 text-primary" />
@@ -918,7 +924,12 @@ const deleteDescription = computed(() => {
                                 <div class="flex flex-wrap items-center gap-2">
                                     <Link
                                         v-if="quote.dramaId && quote.dramaTitle"
-                                        :href="showDrama(quote.dramaId)"
+                                        :href="
+                                            withDetailSource(
+                                                showDrama(quote.dramaId),
+                                                'quotes-ost',
+                                            )
+                                        "
                                         class="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/75 px-2.5 py-0.5 text-[11px] font-medium text-foreground transition hover:border-primary/40 hover:text-primary"
                                     >
                                         <Film class="size-3 text-primary" />

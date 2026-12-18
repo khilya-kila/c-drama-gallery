@@ -21,6 +21,7 @@ import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
+import { withDetailSource } from '@/lib/detailNavigation';
 import ScrapbookBookDialog from '@/components/scrapbook/ScrapbookBookDialog.vue';
 import ScrapbookBookWorkspace from '@/components/scrapbook/ScrapbookBookWorkspace.vue';
 import ScrapbookFormDialog from '@/components/scrapbook/ScrapbookFormDialog.vue';
@@ -678,7 +679,12 @@ const confirmDelete = () => {
 
                         <Link
                             v-if="board.dramaId"
-                            :href="showDrama(board.dramaId)"
+                            :href="
+                                withDetailSource(
+                                    showDrama(board.dramaId),
+                                    'scrapbook',
+                                )
+                            "
                             class="text-xs font-medium text-primary hover:underline"
                         >
                             Open Drama Page →
@@ -785,7 +791,12 @@ const confirmDelete = () => {
                     <div>
                         <Link
                             v-if="activeDetail.dramaId"
-                            :href="showDrama(activeDetail.dramaId)"
+                            :href="
+                                withDetailSource(
+                                    showDrama(activeDetail.dramaId),
+                                    'scrapbook',
+                                )
+                            "
                             class="text-xs font-medium text-primary hover:underline"
                         >
                             Open Drama Page →

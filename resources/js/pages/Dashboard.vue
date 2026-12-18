@@ -330,7 +330,7 @@ const startWatching = (id: number) => {
                     <!-- Cinematic Poster Cards Scrollable Container -->
                     <div
                         v-if="filteredRecentlyAdded.length > 0"
-                        class="relative min-h-[360px] max-h-[980px] overflow-hidden rounded-2xl border border-border/70 bg-card/45 shadow-xs lg:max-h-[660px]"
+                        class="relative max-h-[980px] min-h-[360px] overflow-hidden rounded-2xl border border-border/70 bg-card/45 shadow-xs lg:max-h-[660px]"
                     >
                         <div
                             ref="recentlyAddedScrollRef"
@@ -343,6 +343,7 @@ const startWatching = (id: number) => {
                                     v-for="drama in filteredRecentlyAdded"
                                     :key="drama.id"
                                     :drama="drama"
+                                    source="home"
                                     @toggle-favorite="toggleFavorite"
                                 />
                             </div>
@@ -393,7 +394,10 @@ const startWatching = (id: number) => {
                 </section>
 
                 <!-- 6. Latest Reviews (no star/numeric ratings) -->
-                <LatestReviewsSection :reviews="reviews.slice(0, 2)" />
+                <LatestReviewsSection
+                    :reviews="reviews.slice(0, 2)"
+                    source="home"
+                />
             </div>
 
             <!-- Right Editorial Column -->
