@@ -39,14 +39,19 @@ class QuotesOstController extends Controller
             ->map(fn (LibraryEntry $entry) => [
                 'id' => $entry->drama->id,
                 'title' => $entry->drama->english_title,
+                'chineseTitle' => $entry->drama->chinese_title ?: $entry->drama->original_title,
             ])
             ->sortBy('title')
             ->values();
+
+        $tab = $request->query('tab');
+        $initialTab = in_array($tab, ['all', 'quotes', 'ost'], true) ? $tab : 'all';
 
         return Inertia::render('QuotesOst', [
             'quotes' => $quotes,
             'osts' => $osts,
             'dramas' => $dramas,
+            'initialTab' => $initialTab,
         ]);
     }
 }

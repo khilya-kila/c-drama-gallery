@@ -12,9 +12,10 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property int|null $drama_id
+ * @property string $entry_type
  * @property string $title
  * @property string|null $chinese_title
- * @property string $artist
+ * @property string|null $artist
  * @property string|null $mood
  * @property string|null $lyrics_snippet
  * @property string|null $external_url
@@ -30,6 +31,7 @@ class Ost extends Model
     protected $fillable = [
         'user_id',
         'drama_id',
+        'entry_type',
         'title',
         'chinese_title',
         'artist',

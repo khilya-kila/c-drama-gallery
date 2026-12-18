@@ -27,6 +27,7 @@ import DramaFormDialog from '@/components/library/DramaFormDialog.vue';
 import GenreManagementDialog from '@/components/library/GenreManagementDialog.vue';
 import PlatformManagementDialog from '@/components/library/PlatformManagementDialog.vue';
 import SettingManagementDialog from '@/components/library/SettingManagementDialog.vue';
+import SpotifyEmbedPlayer from '@/components/quotes-ost/SpotifyEmbedPlayer.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { index as actorsIndex } from '@/routes/actors';
 import { destroy as destroyDrama, show as showDrama } from '@/routes/dramas';
@@ -587,7 +588,9 @@ const confirmDelete = () => {
                             </h2>
                         </div>
                         <Link
-                            :href="scrapbookIndex()"
+                            :href="
+                                scrapbookIndex({ query: { drama: drama.id } })
+                            "
                             class="text-xs font-medium text-primary hover:underline"
                         >
                             Open Scrapbook
@@ -773,24 +776,53 @@ const confirmDelete = () => {
                         </Link>
                     </div>
 
-                    <div v-if="osts.length > 0" class="mt-3 space-y-2.5">
+                    <div v-if="osts.length > 0" class="mt-3 space-y-3">
                         <div
                             v-for="ost in osts"
                             :key="ost.id"
-                            class="rounded-xl border border-border/70 bg-background/60 p-3"
+                            class="space-y-2 rounded-xl border border-border/70 bg-background/60 p-3"
                         >
-                            <p class="text-sm font-semibold text-foreground">
-                                {{ ost.title }}
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p
+                                        class="text-sm font-semibold text-foreground"
+                                    >
+                                        {{ ost.title }}
+                                        <span
+                                            v-if="ost.chineseTitle"
+                                            class="text-xs font-normal text-muted-foreground"
+                                        >
+                                            · {{ ost.chineseTitle }}
+                                        </span>
+                                    </p>
+                                    <p
+                                        v-if="ost.artist"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ ost.artist }}
+                                    </p>
+                                </div>
                                 <span
-                                    v-if="ost.chineseTitle"
-                                    class="text-xs font-normal text-muted-foreground"
+                                    v-if="
+                                        ost.entryType === 'playlist' ||
+                                        ost.spotifyType === 'playlist' ||
+                                        ost.spotifyType === 'album'
+                                    "
+                                    class="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground"
                                 >
-                                    · {{ ost.chineseTitle }}
+                                    {{
+                                        ost.spotifyType === 'album'
+                                            ? 'Album'
+                                            : 'Playlist'
+                                    }}
                                 </span>
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ ost.artist }}
-                            </p>
+                            </div>
+                            <SpotifyEmbedPlayer
+                                v-if="ost.externalUrl"
+                                :external-url="ost.externalUrl"
+                                :title="ost.title"
+                                compact
+                            />
                         </div>
                     </div>
                     <p v-else class="mt-2.5 text-xs text-muted-foreground">

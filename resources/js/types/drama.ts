@@ -163,6 +163,73 @@ export type DramaReviewPreview = {
     extraStillCount?: number;
 };
 
+export type ScrapbookLayoutSize = 'standard' | 'wide' | 'tall' | 'square';
+
+export type ScrapbookCoverTheme =
+    | 'rose-linen'
+    | 'deep-plum'
+    | 'jade-mist'
+    | 'warm-parchment'
+    | 'midnight-ink';
+
+export type ScrapbookPaperTheme =
+    | 'cream-paper'
+    | 'dot-grid'
+    | 'lined-diary'
+    | 'kraft-linen'
+    | 'blush-petal'
+    | 'midnight-plum';
+
+export type ScrapbookCanvasItemType =
+    | 'photo'
+    | 'note'
+    | 'quote'
+    | 'ost'
+    | 'sticker'
+    | 'heading';
+
+export type ScrapbookWashiTapeStyle =
+    | 'none'
+    | 'rose'
+    | 'cream'
+    | 'gold'
+    | 'plum'
+    | 'sage';
+
+export type ScrapbookPhotoFrameStyle = 'polaroid' | 'film' | 'stamp' | 'clean';
+
+export type ScrapbookCanvasItem = {
+    id: string;
+    type: ScrapbookCanvasItemType;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    rotation: number;
+    zIndex: number;
+    data: Record<string, any>;
+};
+
+export type ScrapbookPageItem = {
+    id: number;
+    scrapbookBookId: number;
+    pageNumber: number;
+    title?: string | null;
+    paperTheme: ScrapbookPaperTheme;
+    items: ScrapbookCanvasItem[];
+};
+
+export type ScrapbookBookItem = {
+    id: number;
+    dramaId?: number | null;
+    dramaTitle?: string | null;
+    dramaChineseTitle?: string | null;
+    title: string;
+    subtitle?: string | null;
+    coverTheme: ScrapbookCoverTheme;
+    pages: ScrapbookPageItem[];
+};
+
 export type ScrapbookItem = {
     id: number;
     dramaId?: number | null;
@@ -171,6 +238,8 @@ export type ScrapbookItem = {
     title: string;
     caption?: string | null;
     imageUrl?: string | null;
+    rawImagePath?: string | null;
+    layoutSize?: ScrapbookLayoutSize;
     moodTag?: string | null;
     pinnedDate?: string | null;
     pinnedDateLabel?: string | null;
@@ -180,6 +249,7 @@ export type QuoteItem = {
     id: number;
     dramaId?: number | null;
     dramaTitle?: string | null;
+    dramaChineseTitle?: string | null;
     englishLine: string;
     chineseLine?: string | null;
     speaker?: string | null;
@@ -191,12 +261,17 @@ export type OstItem = {
     id: number;
     dramaId?: number | null;
     dramaTitle?: string | null;
+    dramaChineseTitle?: string | null;
+    entryType?: 'track' | 'playlist';
     title: string;
     chineseTitle?: string | null;
-    artist: string;
+    artist?: string | null;
     mood?: string | null;
     lyricsSnippet?: string | null;
     externalUrl?: string | null;
+    spotifyEmbedUrl?: string | null;
+    spotifyType?: string | null;
+    spotifyId?: string | null;
     isFavorite: boolean;
 };
 

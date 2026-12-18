@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import BaseCard from '@/components/BaseCard.vue';
-import CurrentlyWatchingSection from '@/components/dashboard/CurrentlyWatchingSection.vue';
+import CurrentlyWatchingCard from '@/components/dashboard/CurrentlyWatchingCard.vue';
 import DashboardHeroBanner from '@/components/dashboard/DashboardHeroBanner.vue';
 import FavoriteActorsCard from '@/components/dashboard/FavoriteActorsCard.vue';
 import LatestReviewsSection from '@/components/dashboard/LatestReviewsSection.vue';
@@ -14,9 +14,7 @@ import QuoteOfDayCard from '@/components/dashboard/QuoteOfDayCard.vue';
 import WatchingStatsCard from '@/components/dashboard/WatchingStatsCard.vue';
 import DramaPosterCard from '@/components/DramaPosterCard.vue';
 import GenreBadge from '@/components/GenreBadge.vue';
-import StatusBadge from '@/components/StatusBadge.vue';
 import { dashboard } from '@/routes';
-import { show as showDrama } from '@/routes/dramas';
 import {
     favorite as toggleFavoriteRoute,
     index as libraryIndex,
@@ -47,7 +45,6 @@ defineOptions({
 
 const props = defineProps<{
     spotlights: HeroSpotlight[];
-    dramaOfTheDay: DramaPreviewItem | null;
     dramas: DramaPreviewItem[];
     reviews: DramaReviewPreview[];
     favoriteActors: FavoriteActorPreview[];
@@ -98,7 +95,7 @@ const statusTabs: { value: StatusFilter; label: string }[] = [
 ];
 
 const currentlyWatchingDramas = computed(() =>
-    props.dramas.filter((drama) => drama.status === 'watching').slice(0, 3),
+    props.dramas.filter((drama) => drama.status === 'watching'),
 );
 
 const planToWatchDramas = computed(() =>
@@ -233,165 +230,11 @@ const startWatching = (id: number) => {
                     </div>
                 </div>
 
-                <!-- Right: Drama of the Day -->
-                <aside
-                    aria-label="Drama of the Day"
-                    class="w-full shrink-0 rounded-2xl border border-primary/20 bg-background/60 p-3.5 shadow-xs backdrop-blur-xs lg:w-[360px] xl:w-[390px]"
-                >
-                    <div
-                        v-if="dramaOfTheDay"
-                        class="flex items-stretch gap-3.5"
-                    >
-                        <Link
-                            :href="showDrama(dramaOfTheDay.id)"
-                            class="group relative aspect-[3/4] w-[82px] shrink-0 overflow-hidden rounded-xl border border-white/10 shadow-sm sm:w-[88px]"
-                            :style="{
-                                backgroundImage: `linear-gradient(155deg, ${dramaOfTheDay.posterPalette.from} 0%, ${dramaOfTheDay.posterPalette.via} 55%, ${dramaOfTheDay.posterPalette.to} 100%)`,
-                            }"
-                        >
-                            <img
-                                v-if="dramaOfTheDay.posterUrl"
-                                :src="dramaOfTheDay.posterUrl"
-                                :alt="
-                                    dramaOfTheDay.posterAlt ??
-                                    `${dramaOfTheDay.title} poster`
-                                "
-                                class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                            />
-                            <div
-                                v-else-if="dramaOfTheDay.chineseTitle"
-                                class="flex size-full items-center justify-center p-2 text-center"
-                            >
-                                <span
-                                    class="font-editorial text-xs tracking-widest text-white/60"
-                                >
-                                    {{ dramaOfTheDay.chineseTitle }}
-                                </span>
-                            </div>
-                        </Link>
-
-                        <div
-                            class="flex min-w-0 flex-1 flex-col justify-between gap-2"
-                        >
-                            <div class="space-y-1">
-                                <div
-                                    class="flex items-center justify-between gap-2"
-                                >
-                                    <span
-                                        class="inline-flex items-center gap-1 text-[10.5px] font-semibold tracking-wider text-primary uppercase"
-                                    >
-                                        <Sparkles class="size-3" />
-                                        <span>Drama of the Day</span>
-                                    </span>
-                                    <StatusBadge
-                                        :status="dramaOfTheDay.status"
-                                        size="sm"
-                                    />
-                                </div>
-
-                                <Link
-                                    :href="showDrama(dramaOfTheDay.id)"
-                                    class="block"
-                                >
-                                    <h2
-                                        class="font-editorial line-clamp-1 text-lg leading-tight font-semibold text-foreground transition-colors hover:text-primary"
-                                    >
-                                        {{ dramaOfTheDay.title }}
-                                    </h2>
-                                </Link>
-
-                                <p
-                                    class="truncate text-xs text-muted-foreground"
-                                >
-                                    <template v-if="dramaOfTheDay.chineseTitle">
-                                        {{ dramaOfTheDay.chineseTitle }}
-                                    </template>
-                                    <template
-                                        v-if="
-                                            dramaOfTheDay.chineseTitle &&
-                                            (dramaOfTheDay.year ||
-                                                dramaOfTheDay.episodes)
-                                        "
-                                    >
-                                        ·
-                                    </template>
-                                    <template v-if="dramaOfTheDay.year">
-                                        {{ dramaOfTheDay.year }}
-                                    </template>
-                                    <template
-                                        v-if="
-                                            dramaOfTheDay.year &&
-                                            dramaOfTheDay.episodes
-                                        "
-                                    >
-                                        ·
-                                    </template>
-                                    <template v-if="dramaOfTheDay.episodes">
-                                        {{ dramaOfTheDay.episodes }} eps
-                                    </template>
-                                </p>
-                            </div>
-
-                            <div
-                                class="flex items-center justify-between gap-2 pt-0.5"
-                            >
-                                <span
-                                    v-if="dramaOfTheDay.genres.length > 0"
-                                    class="truncate text-[11px] text-muted-foreground"
-                                >
-                                    {{
-                                        dramaOfTheDay.genres
-                                            .slice(0, 2)
-                                            .join(' · ')
-                                    }}
-                                </span>
-                                <span
-                                    v-else
-                                    class="text-[11px] text-muted-foreground"
-                                >
-                                    From your diary
-                                </span>
-
-                                <BaseButton
-                                    :href="showDrama(dramaOfTheDay.id)"
-                                    variant="soft"
-                                    size="sm"
-                                    class="h-7 shrink-0 px-3 text-xs"
-                                >
-                                    <span>View Detail</span>
-                                    <ArrowRight class="size-3" />
-                                </BaseButton>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        v-else
-                        class="flex items-center justify-between gap-3 py-1"
-                    >
-                        <div class="min-w-0 space-y-0.5">
-                            <span
-                                class="inline-flex items-center gap-1 text-[10.5px] font-semibold tracking-wider text-primary uppercase"
-                            >
-                                <Sparkles class="size-3" />
-                                <span>Drama of the Day</span>
-                            </span>
-                            <p class="text-xs text-muted-foreground">
-                                Add a drama to your library to rediscover a
-                                daily pick here.
-                            </p>
-                        </div>
-                        <BaseButton
-                            :href="libraryIndex()"
-                            variant="soft"
-                            size="sm"
-                            class="h-7 shrink-0 px-3 text-xs"
-                        >
-                            <span>My Library</span>
-                            <ArrowRight class="size-3" />
-                        </BaseButton>
-                    </div>
-                </aside>
+                <!-- Right: Currently Watching -->
+                <CurrentlyWatchingCard
+                    :dramas="currentlyWatchingDramas"
+                    @increment-episode="incrementEpisode"
+                />
             </div>
         </header>
 
@@ -404,13 +247,7 @@ const startWatching = (id: number) => {
         >
             <!-- Left / Main Column -->
             <div class="flex min-w-0 flex-col gap-7">
-                <!-- 3. Currently Watching Preview -->
-                <CurrentlyWatchingSection
-                    :dramas="currentlyWatchingDramas"
-                    @increment-episode="incrementEpisode"
-                />
-
-                <!-- 4. Recently Added Dramas -->
+                <!-- 3. Recently Added Dramas -->
                 <section
                     class="flex min-h-0 flex-1 flex-col gap-4"
                     aria-labelledby="recently-added-heading"

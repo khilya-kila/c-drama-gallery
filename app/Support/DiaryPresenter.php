@@ -12,7 +12,9 @@ use App\Models\Ost;
 use App\Models\Platform;
 use App\Models\Quote;
 use App\Models\Review;
+use App\Models\ScrapbookBook;
 use App\Models\ScrapbookEntry;
+use App\Models\ScrapbookPage;
 use Illuminate\Support\Collection;
 
 class DiaryPresenter
@@ -199,6 +201,40 @@ class DiaryPresenter
     /**
      * @return array<string, mixed>
      */
+    public static function scrapbookBook(ScrapbookBook $book): array
+    {
+        return [
+            'id' => $book->id,
+            'dramaId' => $book->drama_id,
+            'dramaTitle' => $book->drama?->english_title,
+            'dramaChineseTitle' => $book->drama?->chinese_title ?: $book->drama?->original_title,
+            'title' => $book->title,
+            'subtitle' => $book->subtitle,
+            'coverTheme' => $book->cover_theme ?: 'rose-linen',
+            'pages' => $book->relationLoaded('pages')
+                ? $book->pages->map(fn (ScrapbookPage $page) => self::scrapbookPage($page))->values()->all()
+                : [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function scrapbookPage(ScrapbookPage $page): array
+    {
+        return [
+            'id' => $page->id,
+            'scrapbookBookId' => $page->scrapbook_book_id,
+            'pageNumber' => $page->page_number,
+            'title' => $page->title,
+            'paperTheme' => $page->paper_theme ?: 'cream-paper',
+            'items' => $page->items ?? [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public static function scrapbook(ScrapbookEntry $entry): array
     {
         return [
@@ -209,6 +245,8 @@ class DiaryPresenter
             'title' => $entry->title,
             'caption' => $entry->caption,
             'imageUrl' => $entry->imageUrl(),
+            'rawImagePath' => $entry->image_path,
+            'layoutSize' => $entry->layout_size ?: 'standard',
             'moodTag' => $entry->mood_tag,
             'pinnedDate' => $entry->pinned_date?->format('Y-m-d'),
             'pinnedDateLabel' => $entry->pinned_date?->format('d M Y') ?? $entry->created_at?->format('d M Y'),
@@ -224,6 +262,7 @@ class DiaryPresenter
             'id' => $quote->id,
             'dramaId' => $quote->drama_id,
             'dramaTitle' => $quote->drama?->english_title,
+            'dramaChineseTitle' => $quote->drama?->chinese_title ?: $quote->drama?->original_title,
             'englishLine' => $quote->english_line,
             'chineseLine' => $quote->chinese_line,
             'speaker' => $quote->speaker,
@@ -237,16 +276,27 @@ class DiaryPresenter
      */
     public static function ost(Ost $ost): array
     {
+        $spotify = SpotifyUrl::parse($ost->external_url);
+        $entryType = $ost->entry_type ?: 'track';
+        if ($spotify !== null && in_array($spotify['type'], ['playlist', 'album'], true)) {
+            $entryType = 'playlist';
+        }
+
         return [
             'id' => $ost->id,
             'dramaId' => $ost->drama_id,
             'dramaTitle' => $ost->drama?->english_title,
+            'dramaChineseTitle' => $ost->drama?->chinese_title ?: $ost->drama?->original_title,
+            'entryType' => $entryType,
             'title' => $ost->title,
             'chineseTitle' => $ost->chinese_title,
             'artist' => $ost->artist,
             'mood' => $ost->mood,
             'lyricsSnippet' => $ost->lyrics_snippet,
             'externalUrl' => $ost->external_url,
+            'spotifyEmbedUrl' => $spotify['embedUrl'] ?? null,
+            'spotifyType' => $spotify['type'] ?? null,
+            'spotifyId' => $spotify['id'] ?? null,
             'isFavorite' => $ost->is_favorite,
         ];
     }

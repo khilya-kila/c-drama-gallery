@@ -13,7 +13,9 @@ use App\Http\Controllers\PlatformController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\QuotesOstController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ScrapbookBookController;
 use App\Http\Controllers\ScrapbookController;
+use App\Http\Controllers\ScrapbookPageController;
 use App\Http\Controllers\StatisticsController;
 use Illuminate\Support\Facades\Route;
 
@@ -69,8 +71,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('scrapbook', [ScrapbookController::class, 'index'])->name('scrapbook.index');
     Route::post('scrapbook', [ScrapbookController::class, 'store'])->name('scrapbook.store');
+    Route::post('scrapbook/media', [ScrapbookController::class, 'uploadMedia'])->name('scrapbook.media.store');
     Route::put('scrapbook/{scrapbook}', [ScrapbookController::class, 'update'])->name('scrapbook.update');
     Route::delete('scrapbook/{scrapbook}', [ScrapbookController::class, 'destroy'])->name('scrapbook.destroy');
+
+    Route::post('scrapbook/books', [ScrapbookBookController::class, 'store'])->name('scrapbook.books.store');
+    Route::put('scrapbook/books/{book}', [ScrapbookBookController::class, 'update'])->name('scrapbook.books.update');
+    Route::delete('scrapbook/books/{book}', [ScrapbookBookController::class, 'destroy'])->name('scrapbook.books.destroy');
+
+    Route::post('scrapbook/books/{book}/pages', [ScrapbookPageController::class, 'store'])->name('scrapbook.pages.store');
+    Route::put('scrapbook/pages/{page}', [ScrapbookPageController::class, 'update'])->name('scrapbook.pages.update');
+    Route::delete('scrapbook/pages/{page}', [ScrapbookPageController::class, 'destroy'])->name('scrapbook.pages.destroy');
 
     Route::get('quotes-ost', [QuotesOstController::class, 'index'])->name('quotes-ost.index');
     Route::post('quotes', [QuoteController::class, 'store'])->name('quotes.store');

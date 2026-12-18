@@ -9,7 +9,9 @@ use App\Models\LibraryEntry;
 use App\Models\Ost;
 use App\Models\Quote;
 use App\Models\Review;
+use App\Models\ScrapbookBook;
 use App\Models\ScrapbookEntry;
+use App\Models\ScrapbookPage;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -432,6 +434,149 @@ class DramaDiarySeeder extends Seeder
                     'speaker' => 'Cheng Shaoshang',
                     'episode_number' => 15,
                     'is_favorite' => false,
+                ]);
+            }
+
+            if ($untamed) {
+                $book = ScrapbookBook::create([
+                    'user_id' => $user->id,
+                    'drama_id' => $untamed->id,
+                    'title' => 'The Untamed Keepsake Book',
+                    'subtitle' => '陈情令 — Lantern nights & Cloud Recesses snow',
+                    'cover_theme' => 'deep-plum',
+                ]);
+
+                ScrapbookPage::create([
+                    'scrapbook_book_id' => $book->id,
+                    'page_number' => 1,
+                    'title' => 'Cloud Recesses Winter',
+                    'paper_theme' => 'cream-paper',
+                    'items' => [
+                        [
+                            'id' => 'seed-heading-1',
+                            'type' => 'heading',
+                            'x' => 48,
+                            'y' => 42,
+                            'width' => 480,
+                            'height' => 90,
+                            'rotation' => -1,
+                            'zIndex' => 2,
+                            'data' => [
+                                'text' => 'Cloud Recesses Winter',
+                                'subtitle' => '陈情令 • Episode 1–33 Keepsakes',
+                                'style' => 'calligraphy',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-photo-1',
+                            'type' => 'photo',
+                            'x' => 58,
+                            'y' => 158,
+                            'width' => 290,
+                            'height' => 270,
+                            'rotation' => -3,
+                            'zIndex' => 3,
+                            'data' => [
+                                'imageUrl' => '/images/stills/gusu-snow.svg',
+                                'caption' => 'Cloud Recesses First Snow',
+                                'subtitle' => 'Ep. 12 • Nostalgic',
+                                'frameStyle' => 'polaroid',
+                                'tapeStyle' => 'rose',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-note-1',
+                            'type' => 'note',
+                            'x' => 332,
+                            'y' => 410,
+                            'width' => 240,
+                            'height' => 170,
+                            'rotation' => 2,
+                            'zIndex' => 4,
+                            'data' => [
+                                'text' => 'Snowflakes falling quietly over the eaves while guqin notes echo across the courtyard.',
+                                'color' => 'blush',
+                                'tapeStyle' => 'cream',
+                                'fontStyle' => 'handwritten',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-photo-2',
+                            'type' => 'photo',
+                            'x' => 650,
+                            'y' => 68,
+                            'width' => 310,
+                            'height' => 275,
+                            'rotation' => 2.5,
+                            'zIndex' => 5,
+                            'data' => [
+                                'imageUrl' => '/images/stills/lantern-pier.svg',
+                                'caption' => 'Lotus Pier Dusk',
+                                'subtitle' => 'Warm lantern reflection',
+                                'frameStyle' => 'polaroid',
+                                'tapeStyle' => 'gold',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-quote-1',
+                            'type' => 'quote',
+                            'x' => 650,
+                            'y' => 375,
+                            'width' => 340,
+                            'height' => 185,
+                            'rotation' => -1.5,
+                            'zIndex' => 6,
+                            'data' => [
+                                'englishLine' => 'Right and wrong lie within oneself; praise or blame belongs to others.',
+                                'chineseLine' => '是非在己，毁誉由人，得失不论。',
+                                'speaker' => 'Wei Wuxian',
+                                'dramaTitle' => 'The Untamed',
+                                'paperStyle' => 'torn',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-ost-1',
+                            'type' => 'ost',
+                            'x' => 52,
+                            'y' => 478,
+                            'width' => 260,
+                            'height' => 112,
+                            'rotation' => -2,
+                            'zIndex' => 7,
+                            'data' => [
+                                'title' => 'Wu Ji (Unrestrained)',
+                                'artist' => 'Xiao Zhan & Wang Yibo',
+                                'dramaTitle' => 'The Untamed',
+                                'externalUrl' => '',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-sticker-1',
+                            'type' => 'sticker',
+                            'x' => 1018,
+                            'y' => 70,
+                            'width' => 110,
+                            'height' => 130,
+                            'rotation' => 10,
+                            'zIndex' => 8,
+                            'data' => [
+                                'stickerId' => 'lantern',
+                            ],
+                        ],
+                        [
+                            'id' => 'seed-sticker-2',
+                            'type' => 'sticker',
+                            'x' => 1020,
+                            'y' => 510,
+                            'width' => 112,
+                            'height' => 112,
+                            'rotation' => -8,
+                            'zIndex' => 9,
+                            'data' => [
+                                'stickerId' => 'wax-seal',
+                            ],
+                        ],
+                    ],
                 ]);
             }
         });

@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string|null $caption
  * @property string|null $image_path
+ * @property string $layout_size
  * @property string|null $mood_tag
  * @property Carbon|null $pinned_date
  * @property Carbon|null $created_at
@@ -26,12 +27,15 @@ class ScrapbookEntry extends Model
     /** @use HasFactory<Factory<self>> */
     use HasFactory;
 
+    public const LAYOUT_SIZES = ['standard', 'wide', 'tall', 'square'];
+
     protected $fillable = [
         'user_id',
         'drama_id',
         'title',
         'caption',
         'image_path',
+        'layout_size',
         'mood_tag',
         'pinned_date',
     ];

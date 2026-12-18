@@ -18,9 +18,10 @@ class OstController extends Controller
         Ost::create([
             'user_id' => $request->user()->id,
             'drama_id' => $validated['drama_id'] ?? null,
+            'entry_type' => $validated['entry_type'] ?? 'track',
             'title' => $validated['title'],
             'chinese_title' => $validated['chinese_title'] ?? null,
-            'artist' => $validated['artist'],
+            'artist' => $validated['artist'] ?? null,
             'mood' => $validated['mood'] ?? null,
             'lyrics_snippet' => $validated['lyrics_snippet'] ?? null,
             'external_url' => $validated['external_url'] ?? null,
@@ -29,7 +30,9 @@ class OstController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Added OST track to your collection ♡',
+            'message' => ($validated['entry_type'] ?? 'track') === 'playlist'
+                ? 'Added OST playlist to your collection ♡'
+                : 'Added OST track to your collection ♡',
         ]);
 
         return back();
@@ -41,9 +44,10 @@ class OstController extends Controller
 
         $ost->update([
             'drama_id' => $validated['drama_id'] ?? null,
+            'entry_type' => $validated['entry_type'] ?? 'track',
             'title' => $validated['title'],
             'chinese_title' => $validated['chinese_title'] ?? null,
-            'artist' => $validated['artist'],
+            'artist' => $validated['artist'] ?? null,
             'mood' => $validated['mood'] ?? null,
             'lyrics_snippet' => $validated['lyrics_snippet'] ?? null,
             'external_url' => $validated['external_url'] ?? null,
@@ -52,7 +56,9 @@ class OstController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => 'Updated OST track ♡',
+            'message' => ($validated['entry_type'] ?? 'track') === 'playlist'
+                ? 'Updated OST playlist ♡'
+                : 'Updated OST track ♡',
         ]);
 
         return back();
