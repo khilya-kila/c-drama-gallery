@@ -23,11 +23,11 @@ const clamp = (value: number, min: number, max: number) =>
     Math.min(max, Math.max(min, value));
 
 const startDrag = (event: PointerEvent) => {
-    emit('select', props.item);
     if (!props.editable) {
         return;
     }
 
+    emit('select', props.item);
     event.stopPropagation();
     const startX = event.clientX;
     const startY = event.clientY;

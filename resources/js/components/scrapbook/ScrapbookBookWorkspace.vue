@@ -26,7 +26,14 @@ import {
     Trash2,
     Upload,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { toast } from 'vue-sonner';
 import BaseButton from '@/components/BaseButton.vue';
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue';
@@ -102,6 +109,8 @@ const editorType = ref<ScrapbookCanvasItemType>('photo');
 const editingItem = ref<ScrapbookCanvasItem | null>(null);
 
 const spreadContainerRef = ref<HTMLElement | null>(null);
+const spreadFrameRef = ref<HTMLElement | null>(null);
+const workspaceRef = ref<HTMLElement | null>(null);
 const canvasScale = ref(1);
 let resizeObserver: ResizeObserver | null = null;
 
@@ -174,13 +183,42 @@ const updateScale = () => {
     if (!el) {
         return;
     }
-    const availableWidth = el.clientWidth;
+    const horizontalPadding = (element: HTMLElement | null) => {
+        if (!element) {
+            return 0;
+        }
+        const style = window.getComputedStyle(element);
+        return (
+            Number.parseFloat(style.paddingLeft) +
+            Number.parseFloat(style.paddingRight)
+        );
+    };
+    const availableWidth = editable.value
+        ? el.clientWidth
+        : Math.max(
+              0,
+              (workspaceRef.value?.clientWidth ?? window.innerWidth) -
+                  horizontalPadding(workspaceRef.value) -
+                  horizontalPadding(spreadFrameRef.value),
+          );
     if (availableWidth > 0) {
-        canvasScale.value = Math.min(1, availableWidth / SPREAD_WIDTH);
+        const widthScale = availableWidth / SPREAD_WIDTH;
+        canvasScale.value = editable.value
+            ? Math.min(1, widthScale)
+            : Math.min(
+                  widthScale,
+                  Math.max(0.25, (window.innerHeight - 230) / SPREAD_HEIGHT),
+              );
     }
 };
 
 const handleKeyDown = (event: KeyboardEvent) => {
+    if (!editable.value && event.key === 'Escape') {
+        event.preventDefault();
+        exitReadMode();
+        return;
+    }
+
     const target = event.target as HTMLElement | null;
     const isTyping =
         target?.tagName === 'INPUT' ||
@@ -190,7 +228,11 @@ const handleKeyDown = (event: KeyboardEvent) => {
         return;
     }
 
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if (
+        editable.value &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 's'
+    ) {
         event.preventDefault();
         if (isDirty.value) {
             saveSpread();
@@ -214,15 +256,40 @@ onMounted(() => {
         resizeObserver = new ResizeObserver(() => updateScale());
         resizeObserver.observe(spreadContainerRef.value);
     }
+    window.addEventListener('resize', updateScale);
     window.addEventListener('keydown', handleKeyDown);
 });
 
 onBeforeUnmount(() => {
     resizeObserver?.disconnect();
+    window.removeEventListener('resize', updateScale);
     window.removeEventListener('keydown', handleKeyDown);
 });
 
+const enterReadMode = async () => {
+    if (isDirty.value) {
+        saveSpread();
+    }
+
+    editable.value = false;
+    selectedItemId.value = null;
+    showStickerDrawer.value = false;
+    editorOpen.value = false;
+    deleteBookOpen.value = false;
+    await nextTick();
+    updateScale();
+};
+
+const exitReadMode = () => {
+    editable.value = true;
+    selectedItemId.value = null;
+    updateScale();
+};
+
 const openAddElement = (type: ScrapbookCanvasItemType) => {
+    if (!editable.value) {
+        return;
+    }
     showStickerDrawer.value = false;
     editorMode.value = 'create';
     editorType.value = type;
@@ -231,7 +298,7 @@ const openAddElement = (type: ScrapbookCanvasItemType) => {
 };
 
 const openEditElement = (item: ScrapbookCanvasItem) => {
-    if (item.type === 'sticker') {
+    if (!editable.value || item.type === 'sticker') {
         return;
     }
     editorMode.value = 'edit';
@@ -331,6 +398,10 @@ const addEmojiToSpread = (rawEmoji: string) => {
 };
 
 const handleEditorSave = (data: Record<string, any>) => {
+    if (!editable.value) {
+        return;
+    }
+
     if (editorMode.value === 'edit' && editingItem.value) {
         const index = draftItems.value.findIndex(
             (i) => i.id === editingItem.value?.id,
@@ -376,6 +447,9 @@ const handleEditorSave = (data: Record<string, any>) => {
 };
 
 const updateItem = (updated: ScrapbookCanvasItem) => {
+    if (!editable.value) {
+        return;
+    }
     const idx = draftItems.value.findIndex((i) => i.id === updated.id);
     if (idx !== -1) {
         draftItems.value[idx] = updated;
@@ -442,6 +516,9 @@ const removeSelected = () => {
 };
 
 const saveSpread = () => {
+    if (!editable.value) {
+        return;
+    }
     const page = currentPage.value;
     if (!page) {
         return;
@@ -473,13 +550,16 @@ const switchToPage = (nextIndex: number) => {
     if (nextIndex === activePageIndex.value) {
         return;
     }
-    if (isDirty.value) {
+    if (editable.value && isDirty.value) {
         saveSpread();
     }
     activePageIndex.value = nextIndex;
 };
 
 const addSpread = () => {
+    if (!editable.value) {
+        return;
+    }
     if (isDirty.value) {
         saveSpread();
     }
@@ -503,6 +583,9 @@ const addSpread = () => {
 };
 
 const removeCurrentSpread = () => {
+    if (!editable.value) {
+        return;
+    }
     const page = currentPage.value;
     if (!page || pages.value.length <= 1) {
         return;
@@ -516,6 +599,9 @@ const removeCurrentSpread = () => {
 };
 
 const confirmDeleteBook = () => {
+    if (!editable.value) {
+        return;
+    }
     deletingBook.value = true;
     router.delete(destroyBook(props.book.id).url, {
         preserveScroll: true,
@@ -530,7 +616,14 @@ const confirmDeleteBook = () => {
 </script>
 
 <template>
-    <div class="space-y-4">
+    <div
+        ref="workspaceRef"
+        :class="
+            editable
+                ? 'space-y-4'
+                : 'fixed inset-0 z-[100] flex h-dvh w-screen flex-col gap-3 overflow-auto bg-background p-3 sm:p-5'
+        "
+    >
         <!-- Book Metadata & Studio Top Bar -->
         <div
             class="flex flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-card/85 p-4 shadow-card lg:flex-row lg:items-center"
@@ -567,6 +660,7 @@ const confirmDeleteBook = () => {
             <div class="flex flex-wrap items-center gap-2">
                 <!-- Edit vs Read Toggle -->
                 <div
+                    v-if="editable"
                     class="flex items-center rounded-full border border-border/80 bg-background/80 p-0.5"
                 >
                     <button
@@ -584,10 +678,7 @@ const confirmDeleteBook = () => {
                     </button>
                     <button
                         type="button"
-                        @click="
-                            editable = false;
-                            selectedItemId = null;
-                        "
+                        @click="enterReadMode"
                         class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition"
                         :class="
                             !editable
@@ -601,33 +692,43 @@ const confirmDeleteBook = () => {
                 </div>
 
                 <BaseButton
+                    v-else
                     variant="secondary"
                     size="sm"
-                    @click="emit('edit-book', book)"
+                    @click="exitReadMode"
                 >
-                    <Pencil class="size-3.5" />
-                    <span>Cover</span>
-                </BaseButton>
-                <BaseButton
-                    variant="ghost"
-                    size="sm"
-                    class="text-muted-foreground hover:text-destructive"
-                    @click="deleteBookOpen = true"
-                >
-                    <Trash2 class="size-3.5" />
+                    <Sparkles class="size-3.5" />
+                    <span>Exit Read Book</span>
                 </BaseButton>
 
-                <BaseButton
-                    v-if="editable"
-                    :variant="isDirty ? 'primary' : 'outline'"
-                    size="sm"
-                    :loading="saving"
-                    @click="saveSpread"
-                >
-                    <Check v-if="!isDirty" class="size-3.5 text-primary" />
-                    <Save v-else class="size-3.5" />
-                    <span>{{ isDirty ? 'Save Spread' : 'Saved' }}</span>
-                </BaseButton>
+                <template v-if="editable">
+                    <BaseButton
+                        variant="secondary"
+                        size="sm"
+                        @click="emit('edit-book', book)"
+                    >
+                        <Pencil class="size-3.5" />
+                        <span>Cover</span>
+                    </BaseButton>
+                    <BaseButton
+                        variant="ghost"
+                        size="sm"
+                        class="text-muted-foreground hover:text-destructive"
+                        @click="deleteBookOpen = true"
+                    >
+                        <Trash2 class="size-3.5" />
+                    </BaseButton>
+                    <BaseButton
+                        :variant="isDirty ? 'primary' : 'outline'"
+                        size="sm"
+                        :loading="saving"
+                        @click="saveSpread"
+                    >
+                        <Check v-if="!isDirty" class="size-3.5 text-primary" />
+                        <Save v-else class="size-3.5" />
+                        <span>{{ isDirty ? 'Save Spread' : 'Saved' }}</span>
+                    </BaseButton>
+                </template>
             </div>
         </div>
 
@@ -856,7 +957,7 @@ const confirmDeleteBook = () => {
 
             <!-- Selected Item Floating Action Strip -->
             <div
-                v-if="selectedItem"
+                v-if="selectedItem && editable"
                 class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-blush/50 px-3 py-1.5 text-xs"
             >
                 <span class="font-medium text-blush-foreground">
@@ -935,12 +1036,20 @@ const confirmDeleteBook = () => {
 
         <!-- Open 2-Page Book Cover & Spread Frame -->
         <div
-            :class="`rounded-3xl bg-gradient-to-br ${activeCoverTheme.bgClass} p-2.5 shadow-poster sm:p-4`"
+            ref="spreadFrameRef"
+            class="rounded-3xl p-2.5 shadow-poster sm:p-4"
+            :class="[
+                `bg-gradient-to-br ${activeCoverTheme.bgClass}`,
+                editable ? 'w-full' : 'mx-auto w-fit max-w-full',
+            ]"
         >
             <div
                 ref="spreadContainerRef"
                 class="relative mx-auto w-full overflow-hidden rounded-2xl shadow-[0_18px_40px_-14px_rgba(18,8,14,0.65)]"
                 :style="{
+                    width: editable
+                        ? '100%'
+                        : `${SPREAD_WIDTH * canvasScale}px`,
                     height: `${Math.round(SPREAD_HEIGHT * canvasScale)}px`,
                 }"
             >
@@ -1076,7 +1185,7 @@ const confirmDeleteBook = () => {
 
             <div class="flex items-center gap-2">
                 <BaseButton
-                    v-if="pages.length > 1"
+                    v-if="editable && pages.length > 1"
                     variant="ghost"
                     size="sm"
                     class="text-muted-foreground hover:text-destructive"
@@ -1086,6 +1195,7 @@ const confirmDeleteBook = () => {
                     <span>Remove Spread</span>
                 </BaseButton>
                 <BaseButton
+                    v-if="editable"
                     variant="outline"
                     size="sm"
                     :loading="addingPage"
@@ -1099,7 +1209,7 @@ const confirmDeleteBook = () => {
 
         <!-- Element Editor Dialog -->
         <ScrapbookElementEditorDialog
-            :open="editorOpen"
+            :open="editable && editorOpen"
             @update:open="editorOpen = $event"
             :mode="editorMode"
             :item-type="editorType"
@@ -1113,7 +1223,7 @@ const confirmDeleteBook = () => {
 
         <!-- Delete Book Confirmation -->
         <ConfirmDeleteDialog
-            :open="deleteBookOpen"
+            :open="editable && deleteBookOpen"
             @update:open="deleteBookOpen = $event"
             :title="`Delete “${book.title}”?`"
             description="This will permanently delete this entire scrapbook book and all of its spreads."

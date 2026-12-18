@@ -84,32 +84,32 @@ type WorkspaceMode = 'books' | 'memories';
 type MemoryViewMode = 'collage' | 'grouped';
 
 const workspaceMode = ref<WorkspaceMode>('books');
-const selectedBookId = ref<number | null>(
-    props.initialBookId ?? props.books[0]?.id ?? null,
-);
+const selectedBookId = ref<number | null>(props.initialBookId ?? null);
 
 watch(
     () => [props.books, props.initialBookId] as const,
     ([books, initialBookId]) => {
-        if (initialBookId && books.some((b) => b.id === initialBookId)) {
-            selectedBookId.value = initialBookId;
+        if (initialBookId !== null) {
+            selectedBookId.value = books.some(
+                (book) => book.id === initialBookId,
+            )
+                ? initialBookId
+                : null;
             return;
         }
+
         if (
-            selectedBookId.value === null ||
-            !books.some((b) => b.id === selectedBookId.value)
+            selectedBookId.value !== null &&
+            !books.some((book) => book.id === selectedBookId.value)
         ) {
-            selectedBookId.value = books[0]?.id ?? null;
+            selectedBookId.value = null;
         }
     },
     { immediate: true },
 );
 
 const activeBook = computed(
-    () =>
-        props.books.find((b) => b.id === selectedBookId.value) ??
-        props.books[0] ??
-        null,
+    () => props.books.find((book) => book.id === selectedBookId.value) ?? null,
 );
 
 const bookDialogOpen = ref(false);
@@ -125,9 +125,11 @@ const openEditBook = (book: ScrapbookBookItem) => {
     bookDialogOpen.value = true;
 };
 
-const getCoverThemeClass = (themeId: string) =>
-    COVER_THEMES.find((t) => t.id === themeId)?.bgClass ??
-    COVER_THEMES[0].bgClass;
+const getCoverTheme = (themeId: string) =>
+    COVER_THEMES.find((theme) => theme.id === themeId) ?? COVER_THEMES[0];
+
+const getBookPosterUrl = (book: ScrapbookBookItem) =>
+    props.dramas.find((drama) => drama.id === book.dramaId)?.posterUrl ?? null;
 
 // Classic Memory Cards state
 const viewMode = ref<MemoryViewMode>('collage');
@@ -351,7 +353,10 @@ const confirmDelete = () => {
             <div class="flex flex-wrap items-center gap-1.5">
                 <button
                     type="button"
-                    @click="workspaceMode = 'books'"
+                    @click="
+                        workspaceMode = 'books';
+                        selectedBookId = null;
+                    "
                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition"
                     :class="
                         workspaceMode === 'books'
@@ -380,7 +385,9 @@ const confirmDelete = () => {
             <span class="text-xs text-muted-foreground">
                 {{
                     workspaceMode === 'books'
-                        ? 'Flip spreads & drag photos, notes, quotes, OST tickets, or stickers.'
+                        ? activeBook
+                            ? 'Flip spreads & read or decorate your scrapbook.'
+                            : 'Choose a scrapbook cover to open your book.'
                         : 'Manage standalone stills reusable across your scrapbook books.'
                 }}
             </span>
@@ -388,50 +395,100 @@ const confirmDelete = () => {
 
         <!-- MODE 1: INTERACTIVE SCRAPBOOK BOOKS & CANVAS SPREADS -->
         <template v-if="workspaceMode === 'books'">
-            <!-- Bookshelf Strip -->
+            <!-- Scrapbook Cover Gallery -->
             <div
-                v-if="books.length > 0"
-                class="flex items-center gap-2.5 overflow-x-auto pb-1"
+                v-if="books.length > 0 && !activeBook"
+                class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
             >
                 <button
                     v-for="book in books"
                     :key="book.id"
                     type="button"
                     @click="selectedBookId = book.id"
-                    class="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-left transition"
-                    :class="
-                        activeBook?.id === book.id
-                            ? 'border-primary bg-blush/60 shadow-xs ring-1 ring-primary/40'
-                            : 'border-border/75 bg-card/80 hover:border-primary/40'
-                    "
+                    :aria-label="`Open scrapbook ${book.title}`"
+                    class="group relative flex aspect-[3/4] w-full cursor-pointer flex-col overflow-hidden rounded-l-2xl rounded-r-xl border border-white/20 bg-gradient-to-br p-5 text-left shadow-md transition duration-300 hover:-translate-y-1 hover:shadow-poster focus-visible:ring-2 focus-visible:ring-ring"
+                    :class="[
+                        getCoverTheme(book.coverTheme).bgClass,
+                        getBookPosterUrl(book)
+                            ? 'text-white'
+                            : getCoverTheme(book.coverTheme).textClass,
+                    ]"
                 >
-                    <span
-                        :class="`size-7 shrink-0 rounded-lg bg-gradient-to-br ${getCoverThemeClass(book.coverTheme)} shadow-xs`"
+                    <img
+                        v-if="getBookPosterUrl(book)"
+                        :src="getBookPosterUrl(book) ?? undefined"
+                        alt=""
+                        aria-hidden="true"
+                        class="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
                     />
-                    <div class="min-w-0">
-                        <p
-                            class="max-w-[180px] truncate text-xs font-semibold text-foreground"
+                    <span
+                        v-if="getBookPosterUrl(book)"
+                        class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/10"
+                    />
+                    <span
+                        class="absolute inset-y-3 left-2 z-10 w-1 rounded-full bg-current opacity-30"
+                    />
+                    <div
+                        class="relative z-10 flex items-start justify-between gap-2"
+                    >
+                        <BookOpen class="size-6 shrink-0 opacity-90" />
+                        <span
+                            class="rounded-full px-2.5 py-1 text-[10px] font-medium"
+                            :class="getCoverTheme(book.coverTheme).accentClass"
                         >
-                            {{ book.title }}
-                        </p>
-                        <p class="text-[10px] text-muted-foreground">
                             {{ book.pages.length }}
                             {{ book.pages.length === 1 ? 'spread' : 'spreads' }}
+                        </span>
+                    </div>
+                    <div class="relative z-10 mt-auto space-y-3">
+                        <span
+                            v-if="book.dramaTitle"
+                            class="inline-flex max-w-full truncate rounded-full px-2.5 py-1 text-[10px] font-medium"
+                            :class="getCoverTheme(book.coverTheme).accentClass"
+                        >
+                            {{ book.dramaTitle }}
+                        </span>
+                        <h2
+                            class="font-editorial line-clamp-3 text-xl leading-tight font-semibold sm:text-2xl"
+                        >
+                            {{ book.title }}
+                        </h2>
+                        <p
+                            v-if="book.subtitle"
+                            class="line-clamp-2 text-xs opacity-85"
+                        >
+                            {{ book.subtitle }}
                         </p>
+                        <div
+                            class="flex items-center justify-between border-t border-current/20 pt-3 text-[10px] font-semibold tracking-wider uppercase"
+                        >
+                            <span>Open Scrapbook</span>
+                            <ChevronRight
+                                class="size-4 transition-transform group-hover:translate-x-1"
+                            />
+                        </div>
                     </div>
                 </button>
             </div>
 
-            <!-- Active Interactive 2-Page Spread Workspace -->
-            <ScrapbookBookWorkspace
-                v-if="activeBook"
-                :book="activeBook"
-                :dramas="dramas"
-                :saved-entries="entries"
-                :saved-quotes="quotes"
-                :saved-osts="osts"
-                @edit-book="openEditBook"
-            />
+            <div v-else-if="activeBook" class="space-y-4">
+                <BaseButton
+                    variant="outline"
+                    size="sm"
+                    @click="selectedBookId = null"
+                >
+                    <ChevronLeft class="size-4" />
+                    <span>Back to Bookshelf</span>
+                </BaseButton>
+                <ScrapbookBookWorkspace
+                    :book="activeBook"
+                    :dramas="dramas"
+                    :saved-entries="entries"
+                    :saved-quotes="quotes"
+                    :saved-osts="osts"
+                    @edit-book="openEditBook"
+                />
+            </div>
 
             <!-- First Scrapbook Cover Onboarding Card when no books exist -->
             <BaseCard v-else variant="blush" padding="lg" class="text-center">
