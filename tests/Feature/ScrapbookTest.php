@@ -227,13 +227,42 @@ test('user can create scrapbook books, add and decorate spreads, upload canvas m
                 'zIndex' => 3,
                 'data' => ['stickerId' => 'sakura'],
             ],
+            [
+                'id' => 'item-emoji-1',
+                'type' => 'sticker',
+                'x' => 320,
+                'y' => 280,
+                'width' => 96,
+                'height' => 96,
+                'rotation' => 0,
+                'zIndex' => 4,
+                'data' => ['stickerId' => 'emoji', 'emoji' => '😊'],
+            ],
+            [
+                'id' => 'item-custom-sticker-1',
+                'type' => 'sticker',
+                'x' => 900,
+                'y' => 300,
+                'width' => 110,
+                'height' => 110,
+                'rotation' => 0,
+                'zIndex' => 5,
+                'data' => [
+                    'stickerId' => 'custom-image',
+                    'imageUrl' => 'https://example.com/sticker.png',
+                ],
+            ],
         ],
     ])->assertRedirect();
 
     $page2->refresh();
     expect($page2->title)->toBe('Lotus Pier Sunset');
     expect($page2->paper_theme)->toBe('blush-petal');
-    expect($page2->items)->toHaveCount(2);
+    expect($page2->items)->toHaveCount(4);
+    expect($page2->items[2]['data']['emoji'])->toBe('😊');
+    expect($page2->items[3]['data']['imageUrl'])->toBe(
+        'https://example.com/sticker.png',
+    );
 
     // Scrapbook index returns books with pages
     $this->get(route('scrapbook.index', ['book' => $book->id]))

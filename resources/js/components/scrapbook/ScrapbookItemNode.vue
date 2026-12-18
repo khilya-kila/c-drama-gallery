@@ -394,6 +394,7 @@ const showTape = computed(
             <ScrapbookStickerSvg
                 :sticker-id="item.data?.stickerId || 'sakura'"
                 :emoji="item.data?.emoji"
+                :image-url="item.data?.imageUrl"
             />
         </div>
     </div>

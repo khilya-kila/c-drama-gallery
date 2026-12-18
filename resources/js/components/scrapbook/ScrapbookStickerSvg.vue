@@ -2,26 +2,25 @@
 defineProps<{
     stickerId: string;
     emoji?: string | null;
+    imageUrl?: string | null;
 }>();
 </script>
 
 <template>
-    <!-- Keyboard Emoji Sticker (scales proportionally inside viewBox) -->
-    <svg
-        v-if="emoji"
-        viewBox="0 0 100 100"
-        class="size-full drop-shadow-xs select-none"
+    <img
+        v-if="imageUrl"
+        :src="imageUrl"
+        alt="Custom scrapbook sticker"
+        class="size-full object-contain drop-shadow-sm select-none"
+        draggable="false"
+    />
+
+    <div
+        v-else-if="emoji"
+        class="flex size-full items-center justify-center text-[4.5rem] leading-none drop-shadow-xs select-none"
     >
-        <text
-            x="50"
-            y="53"
-            text-anchor="middle"
-            dominant-baseline="central"
-            font-size="70"
-        >
-            {{ emoji }}
-        </text>
-    </svg>
+        {{ emoji }}
+    </div>
 
     <!-- Sakura Blossom -->
     <svg

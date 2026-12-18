@@ -21,7 +21,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { WASHI_TAPE_OPTIONS } from '@/lib/scrapbookCanvas';
-import { store as uploadCanvasMedia } from '@/routes/scrapbook/media';
+import { uploadScrapbookCanvasImage } from '@/lib/scrapbookMedia';
 import type {
     OstItem,
     QuoteItem,
@@ -135,11 +135,6 @@ watch(
     { immediate: true },
 );
 
-const readCsrfToken = (): string => {
-    const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
-    return match ? decodeURIComponent(match[1]) : '';
-};
-
 const handleFileUpload = async (event: Event) => {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) {
@@ -148,30 +143,11 @@ const handleFileUpload = async (event: Event) => {
 
     uploading.value = true;
     try {
-        const body = new FormData();
-        body.append('image', file);
-
-        const response = await fetch(uploadCanvasMedia().url, {
-            method: 'POST',
-            headers: {
-                'X-XSRF-TOKEN': readCsrfToken(),
-                Accept: 'application/json',
-            },
-            body,
-        });
-
-        if (!response.ok) {
-            throw new Error('Upload failed');
+        photoForm.imageUrl = await uploadScrapbookCanvasImage(file);
+        if (!photoForm.caption) {
+            photoForm.caption = file.name.replace(/\.[^/.]+$/, '');
         }
-
-        const json = (await response.json()) as { url?: string };
-        if (json.url) {
-            photoForm.imageUrl = json.url;
-            if (!photoForm.caption) {
-                photoForm.caption = file.name.replace(/\.[^/.]+$/, '');
-            }
-            toast.success('Uploaded photo to canvas ♡');
-        }
+        toast.success('Uploaded photo to canvas ♡');
     } catch {
         toast.error('Could not upload photo (max 4MB image).');
     } finally {

@@ -11,6 +11,7 @@ import {
     Eye,
     Heading2,
     ImagePlus,
+    Link2,
     Music2,
     Palette,
     Pencil,
@@ -23,6 +24,7 @@ import {
     Sticker,
     StickyNote,
     Trash2,
+    Upload,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -42,6 +44,7 @@ import {
     SPREAD_WIDTH,
     STICKER_CATALOG,
 } from '@/lib/scrapbookCanvas';
+import { uploadScrapbookCanvasImage } from '@/lib/scrapbookMedia';
 import { destroy as destroyBook } from '@/routes/scrapbook/books';
 import {
     destroy as destroyPage,
@@ -81,6 +84,8 @@ const activePageIndex = ref(0);
 const selectedItemId = ref<string | null>(null);
 const showStickerDrawer = ref(false);
 const customEmojiInput = ref('');
+const stickerUrlInput = ref('');
+const uploadingSticker = ref(false);
 const saving = ref(false);
 const addingPage = ref(false);
 const deleteBookOpen = ref(false);
@@ -235,7 +240,7 @@ const openEditElement = (item: ScrapbookCanvasItem) => {
     editorOpen.value = true;
 };
 
-const addStickerToSpread = (stickerId: string) => {
+const addStickerToSpread = (stickerId: string, imageUrl?: string) => {
     const def = STICKER_CATALOG.find((s) => s.id === stickerId);
     const id = createCanvasItemId();
     const isRightSide = draftItems.value.length % 2 === 1;
@@ -248,11 +253,55 @@ const addStickerToSpread = (stickerId: string) => {
         height: def?.defaultHeight ?? 110,
         rotation: (draftItems.value.length % 2 === 0 ? -1 : 1) * 8,
         zIndex: nextMaxZIndex(draftItems.value),
-        data: { stickerId },
+        data: imageUrl ? { stickerId, imageUrl } : { stickerId },
     };
     draftItems.value.push(newItem);
     selectedItemId.value = id;
     showStickerDrawer.value = false;
+};
+
+const handleStickerUpload = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+        return;
+    }
+
+    uploadingSticker.value = true;
+    try {
+        const imageUrl = await uploadScrapbookCanvasImage(file);
+        addStickerToSpread('custom-image', imageUrl);
+        toast.success('Sticker added to spread. Save the spread to keep it.');
+    } catch {
+        toast.error('Could not upload sticker (use an image up to 4MB).');
+    } finally {
+        uploadingSticker.value = false;
+        input.value = '';
+    }
+};
+
+const addStickerByLink = () => {
+    const rawUrl = stickerUrlInput.value.trim();
+    if (!rawUrl) {
+        return;
+    }
+
+    let url: URL;
+    try {
+        url = new URL(rawUrl);
+    } catch {
+        toast.error('Enter a valid sticker image link.');
+        return;
+    }
+
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        toast.error('Sticker links must start with http:// or https://.');
+        return;
+    }
+
+    addStickerToSpread('custom-image', url.toString());
+    stickerUrlInput.value = '';
+    toast.success('Sticker added to spread. Save the spread to keep it.');
 };
 
 const addEmojiToSpread = (rawEmoji: string) => {
@@ -278,6 +327,7 @@ const addEmojiToSpread = (rawEmoji: string) => {
     selectedItemId.value = id;
     customEmojiInput.value = '';
     showStickerDrawer.value = false;
+    toast.success('Emoji added to spread. Save the spread to keep it.');
 };
 
 const handleEditorSave = (data: Record<string, any>) => {
@@ -674,11 +724,60 @@ const confirmDeleteBook = () => {
                 class="space-y-3 rounded-xl border border-border/70 bg-background/70 p-3.5"
             >
                 <div class="space-y-2">
-                    <p
-                        class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
-                        Illustrated Stickers &amp; Stamps
-                    </p>
+                        <p
+                            class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                        >
+                            Illustrated Stickers &amp; Stamps
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form
+                                class="flex flex-wrap items-center gap-1.5"
+                                @submit.prevent="addStickerByLink"
+                            >
+                                <input
+                                    v-model="stickerUrlInput"
+                                    type="url"
+                                    placeholder="Paste sticker image link..."
+                                    aria-label="Sticker image link"
+                                    class="h-8 w-52 rounded-full border border-border/80 bg-card px-3 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                                />
+                                <BaseButton
+                                    type="submit"
+                                    variant="secondary"
+                                    size="sm"
+                                    :disabled="!stickerUrlInput.trim()"
+                                >
+                                    <Link2 class="size-3.5 text-primary" />
+                                    <span>Add by Link</span>
+                                </BaseButton>
+                            </form>
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-foreground transition focus-within:ring-2 focus-within:ring-ring hover:border-primary/45 hover:bg-blush/35"
+                                :class="{
+                                    'pointer-events-none opacity-60':
+                                        uploadingSticker,
+                                }"
+                            >
+                                <Upload class="size-3.5 text-primary" />
+                                <span>{{
+                                    uploadingSticker
+                                        ? 'Uploading…'
+                                        : 'Upload Sticker'
+                                }}</span>
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,image/gif"
+                                    class="sr-only"
+                                    :disabled="uploadingSticker"
+                                    aria-label="Upload a sticker image"
+                                    @change="handleStickerUpload"
+                                />
+                            </label>
+                        </div>
+                    </div>
                     <div
                         class="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-12"
                     >
